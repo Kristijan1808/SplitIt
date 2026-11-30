@@ -12,6 +12,24 @@ export const BillResponse = z.object({
   hasUnreadableItems: z.boolean(),
 });
 
+/** Shema koju vraća OpenAI: uz stavke i naziv trgovine/restorana (za naslov računa). */
+export const BillResponseWithMerchant = BillResponse.extend({ merchantName: z.string().nullable() });
+
+/** Kratak, čitljiv naziv trgovine: bez pravnog oblika, OIB-a i adrese; null ako nije pouzdan. */
+export function cleanMerchant(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const name = value
+    .replace(/\b(d\.?\s?o\.?\s?o\.?|j\.?\s?d\.?\s?o\.?\s?o\.?|d\.?\s?d\.?|obrt|vl\.[^,]*)\b\.?/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/[\s,.;:-]+$/g, "")
+    .trim();
+  if (name.length < 2 || name.length > 60) return null;
+  // "PAN-PEK" -> "Pan-Pek": računi su često tiskani velikim slovima.
+  return name === name.toUpperCase() && /\p{L}/u.test(name)
+    ? name.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_m, sep: string, ch: string) => sep + ch.toUpperCase())
+    : name;
+}
+
 export type ParsedBillItem = {
   name: string;
   quantity: number;

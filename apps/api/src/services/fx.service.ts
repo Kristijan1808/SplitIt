@@ -17,7 +17,7 @@ export const createQuote:RequestHandler=async(req,res,next)=>{
 export async function resolveQuote(tx:any,input:any,group:{id:string;currency?:string}){
  const currency=codeSchema.parse(input.currency??group.currency??'EUR');const base=group.currency||'EUR';
  if(currency===base)return {...input,currency,exchangeRate:1,rateDate:null,rateSource:null};
- const id=z.string().uuid().safeParse(input.quoteId);
+ const id=z.guid().safeParse(input.quoteId);
  if(!id.success)throw Object.assign(new Error('Osvježi automatski tečaj prije spremanja računa.'),{status:409});
  const quote=await tx.fxQuote.findUnique({where:{id:id.data}});
  if(!quote||quote.groupId!==group.id||quote.base!==currency||quote.quote!==base||quote.expiresAt.getTime()<=Date.now())throw Object.assign(new Error('Tečaj je istekao ili ne odgovara računu. Osvježi tečaj.'),{status:409});

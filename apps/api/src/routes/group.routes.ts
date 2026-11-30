@@ -1,3 +1,6 @@
+import { z } from "zod";
+import { prisma } from "../core.js";
+import { billKeys } from "../services/bill-permissions.js";
 import {createQuote} from "../services/fx.service.js";
 import {createExpense} from "../services/create-expense.service.js";
 import { joinLimit } from "../services/rate-limit.js";
@@ -40,6 +43,23 @@ groupRouter.use((req, res, next) => {
 groupRouter.get("/mine", async (req: Request, res: Response, next: NextFunction) => {
   try {
     res.json(await groupService.listForUser(req));
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Koje od navedenih grupa ovaj uređaj već ima (sesija uređaja, nastaje pri stvaranju/pridruživanju).
+// Aplikacije time odlučuju da grupa ostaje na uređaju i nakon odjave. Odgovara samo za ovaj uređaj.
+groupRouter.post("/device-access", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { slugs } = z.object({ slugs: z.array(z.string().min(1).max(64)).max(300) }).strict().parse(req.body);
+    const keys = billKeys(req).filter((key) => key.startsWith("guest:"));
+    if (!keys.length || !slugs.length) return void res.json({ slugs: [] });
+    const rows = await prisma.groupSession.findMany({
+      where: { key: { in: keys }, group: { slug: { in: slugs } } },
+      select: { group: { select: { slug: true } } },
+    });
+    res.json({ slugs: [...new Set(rows.map((row) => row.group.slug))] });
   } catch (error) {
     next(error);
   }

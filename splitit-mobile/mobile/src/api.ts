@@ -28,6 +28,25 @@ export const setLegacyCredential = (value?: string) => {
   token = value;
 };
 export const requestContext=()=>({token,participantId});
+/** Klizna prijava (isto kao web): server šalje novi token ili javlja da je prijava istekla. */
+type AuthEvent = { token: string } | { expired: true };
+let authListener: ((e: AuthEvent) => void) | undefined;
+export const onAuthChange = (fn?: (e: AuthEvent) => void) => {
+  authListener = fn;
+};
+function adoptAuthHeaders(response: Response, sent?: string) {
+  if (!sent || sent !== token) return;
+  if (response.headers.get("X-SplitIt-Auth") === "expired") {
+    token = undefined;
+    authListener?.({ expired: true });
+    return;
+  }
+  const renewed = response.headers.get("X-SplitIt-Token");
+  if (renewed) {
+    token = renewed;
+    authListener?.({ token: renewed });
+  }
+}
 let guestPromise: Promise<string> | undefined;
 async function guestToken(): Promise<string> {
   if (!guestPromise)
@@ -91,6 +110,7 @@ export async function request<T>(
       },
       body: form ?? (body === undefined ? undefined : JSON.stringify(body)),
     });
+    adoptAuthHeaders(response, context.token);
     const data = await response.json().catch(() => null);
     if (!response.ok)
       throw new ApiError(
@@ -98,7 +118,10 @@ export async function request<T>(
           ? data.error
           : typeof data?.message === "string"
             ? data.message
-            : `HTTP ${response.status}`,
+            : response.status === 404
+              // Server na ovoj adresi ne zna za ovu radnju: najčešće radi starija verzija API-ja.
+              ? `HTTP 404 · ${API_URL}${path} — server na ovoj adresi nema ovu funkciju (provjeri verziju API-ja i EXPO_PUBLIC_API_URL).`
+              : `HTTP ${response.status}`,
         response.status,
       );
     if (data === null)
@@ -139,6 +162,8 @@ async function currencyRequest<T>(path:string,method:string,body:object):Promise
 export type FxQuote={id:string|null;base:string;quote:string;rate:number;rateDate:string|null;source:string|null;expiresAt:string|null};
 export type CurrencyOption={code:string;name:string};
 export const api = {
+  me:()=>request<{user:{id:string;username?:string;avatarImage?:string|null}}>("/auth/me"),
+  setProfileImage:(image:string|null)=>request<{ok:boolean}>("/auth/me/avatar","PATCH",{image}),
   currencies:()=>request<CurrencyOption[]>("/currencies"),
   fxQuote:(slug:string,currency:string)=>request<FxQuote>(`${base(slug)}/fx-quote`,"POST",{currency}),
   createExpense:(slug:string,body:object)=>currencyRequest<Expense>(`${base(slug)}/expenses`,"POST",body),
@@ -153,6 +178,9 @@ export const api = {
   voidTransfer: (slug:string,id:string) => request(`${base(slug)}/workflow/transfers/${id}`,"DELETE"),
   groupSettings: (slug:string,body:object) => currencyRequest(`${base(slug)}/workflow/settings`,"PATCH",body),
   inactive: (slug:string,id:string,inactive:boolean) => request(`${base(slug)}/workflow/people/${id}`,"PATCH",{inactive}),
+  leave: (slug:string) => request<{ok:boolean}>(`${base(slug)}/workflow/leave`,"POST",{}),
+  /** Koje od navedenih grupa ovaj uređaj već ima (grupe uređaja ostaju i nakon odjave; isto kao web). */
+  deviceAccess: (slugs: string[]) => request<{ slugs: string[] }>("/groups/device-access", "POST", { slugs }),
   rotateInvite: (slug:string,password:string) => request(`${base(slug)}/workflow/rotate-invite`,"POST",{password}),
   ownItem: (
     slug: string,

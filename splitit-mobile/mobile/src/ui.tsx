@@ -1,30 +1,11 @@
 import React, { createContext, useContext } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  TextInput,
-  StyleSheet,
-  ActivityIndicator,
-  ScrollView,
-  RefreshControl,
-} from "react-native";
+import { View, Pressable, StyleSheet, ActivityIndicator, RefreshControl, useWindowDimensions } from "react-native";
+import { ScrollView } from "./keyboard";
+import { Text, TextInput } from "./font";
 import Svg, { Path, Circle } from "react-native-svg";
-// 60% quiet background, 30% layered surfaces, 10% semantic accents.
-export const light = {
-  peach:"#FBE3C6", peachInk:"#834219", bg: "#FCF8EF", card: "#FFFBF4", ink: "#12342E", muted: "#53665C",
-  line: "#D6DCCB", accent: "#005642", tint: "#EAF0DC", danger: "#B33442",
-  dangerTint: "#FBECEE",
-  hero: "#064F40", info: "#32655C", infoTint: "#E4EFE7",
-  debt: "#B33442", debtTint: "#FBECEE",
-};
-export const dark = {
-  peach:"#48382A", peachInk:"#FFCD9B", bg: "#111C19", card: "#1B2924", ink: "#F5F3E8", muted: "#B9C7B9",
-  line: "#394A40", accent: "#91DBC2", tint: "#2B4033", danger: "#FFA4AD",
-  dangerTint: "#35252E",
-  hero: "#124D40", info: "#A7CFBC", infoTint: "#283D33",
-  debt: "#E39AA3", debtTint: "#35252E",
-};
+import {getColors, DEFAULT_PALETTE, type ThemeColors} from './palettes';
+export const light: ThemeColors = getColors(DEFAULT_PALETTE, false);
+export const dark: ThemeColors = getColors(DEFAULT_PALETTE, true);
 export const UI = createContext({
   c: light,
   t: (hr: string, en: string) => hr,
@@ -37,22 +18,26 @@ export function Txt({
   size = 15,
   bold = false,
   style,
+  numberOfLines,
 }: React.PropsWithChildren<{
   muted?: boolean;
   size?: number;
   bold?: boolean;
   style?: any;
+  numberOfLines?: number;
 }>) {
   const { c } = useUI();
   return (
     <Text
+      numberOfLines={numberOfLines}
       style={[
         {
           color: muted ? c.muted : c.ink,
           flexShrink: 1,
           fontSize: size,
           lineHeight: size * 1.4,
-          fontWeight: bold ? "700" : "400",
+          // Kao web: veliki podebljani naslovi i iznosi su 800, ostalo podebljano 700.
+          fontWeight: bold ? (size >= 18 ? "800" : "700") : "400",
         },
         style,
       ]}
@@ -104,20 +89,19 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         s.button,
-        compact && {minHeight:44,paddingVertical:9,paddingHorizontal:12},
+        compact && {minHeight:44,paddingVertical:9,paddingHorizontal:16},
         {
           backgroundColor: info ? c.infoTint : secondary ? c.tint : danger ? c.danger : c.accent,
           opacity: off ? 0.4 : pressed ? 0.75 : 1,
         },
       ]}
     >
-      {!secondary&&!danger&&!info&&<View pointerEvents="none" style={{position:"absolute",right:0,top:0,borderTopWidth:15,borderLeftWidth:15,borderTopColor:c.muted,borderLeftColor:"transparent",opacity:.4}}/>}
-      {icon && <Icon name={icon} color={info ? c.info : secondary ? c.accent : c.bg} />}
+      {icon && <Icon name={icon} color={info ? c.info : secondary ? c.accent : c.onAccent} />}
       <Text
         style={{
           fontSize: compact ? 13 : 15,
-          fontWeight: "700",
-          color: info ? c.info : secondary ? c.accent : c.bg,
+          fontWeight: "800",
+          color: info ? c.info : secondary ? c.accent : c.onAccent,
           textAlign: "center",
           flexShrink: 1,
         }}
@@ -224,6 +208,7 @@ export function Page({
   refreshing = false,wide=false,
 }: React.PropsWithChildren<{ refresh?: () => void; refreshing?: boolean;wide?:boolean }>) {
   const { c } = useUI();
+  const w = useWindowDimensions().width;
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
@@ -238,7 +223,7 @@ export function Page({
           />
         ) : undefined
       }
-      contentContainerStyle={[s.page,wide&&{maxWidth:1160}]}
+      contentContainerStyle={[s.page,wide&&{maxWidth:1160},w>=1024&&{paddingHorizontal:28,paddingTop:20,gap:16}]}
     >
       {children}
     </ScrollView>
@@ -292,6 +277,11 @@ export function Icon({
     camera: "M3 7h5l2-3h4l2 3h5v13H3z M12 10a4 4 0 1 0 0 8 4 4 0 0 0 0-8",
     share: "M12 16V3 M7 8l5-5 5 5 M5 12v9h14v-9",
     check: "M5 12l4 4L19 6",
+    activity: "M3 12h4l3-8 4 16 3-8h4",
+    scan: "M4 8V6a2 2 0 0 1 2-2h2 M16 4h2a2 2 0 0 1 2 2v2 M20 16v2a2 2 0 0 1-2 2h-2 M8 20H6a2 2 0 0 1-2-2v-2 M8 9h8 M8 12h8 M8 15h5",
+    pen: "M12 20h9 M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+    payment: "M7 17 17 7 M8 7h9v9",
+    close: "M6 6l12 12 M18 6 6 18",
   };
   return (
     <Svg
@@ -322,11 +312,11 @@ export const s = StyleSheet.create({
     maxWidth: 680,
     alignSelf: "center",
   },
-  card: { padding: 12, borderWidth: 1, borderRadius: 13, gap: 10 },
+  card: { padding: 16, borderWidth: 0, borderRadius: 24, gap: 10, shadowColor: "#231E45", shadowOpacity: 0.07, shadowRadius: 16, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   button: {
-    minHeight: 48,
+    minHeight: 52,
     overflow:"hidden",
-    borderRadius: 11,
+    borderRadius: 999,
     paddingHorizontal: 16,
     paddingVertical: 12,
     flexDirection: "row",
@@ -336,8 +326,8 @@ export const s = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    borderRadius: 16,
+    paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
   },
@@ -346,7 +336,7 @@ export const s = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 22,
     justifyContent: "center",
   },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -358,3 +348,14 @@ export const s = StyleSheet.create({
     gap: 12,
   },
 });
+
+/** Na širokim ekranima (≥900 px) raspoređuje djecu u dva stupca umjesto jednog razvučenog. */
+export function Cols({ children, min = 340, gap = 14 }: React.PropsWithChildren<{ min?: number; gap?: number }>) {
+  const w = useWindowDimensions().width;
+  if (w < 900) return <>{children}</>;
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap, alignItems: "flex-start" }}>
+      {React.Children.map(children, (ch) => (ch ? <View style={{ flexBasis: min, flexGrow: 1, flexShrink: 1, minWidth: 0 }}>{ch}</View> : null))}
+    </View>
+  );
+}

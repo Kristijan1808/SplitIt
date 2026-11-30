@@ -8,9 +8,19 @@
   "scripts": {
     "dev": "concurrently \"npm run dev -w @splitit/api\" \"npm run dev -w @splitit/web\"",
     "db:generate": "npm run db:generate -w @splitit/api",
-    "db:migrate": "npm run db:migrate -w @splitit/api"
+    "db:migrate": "npm run db:migrate -w @splitit/api",
+    "test": "npm run test -w @splitit/api && npm run test -w @splitit/web && npm --prefix SplitIt-mobile/mobile test && node --test regression/settlement-regression.test.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:web": "playwright test --project=web",
+    "test:e2e:expo": "playwright test --project=expo-web"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "concurrently": "^9.1.2"
+  },
+  "overrides": {
+    "effect": "^3.22.5",
+    "deepmerge-ts": "^8.0.2",
+    "zod": "^4.6.7"
   }
 }

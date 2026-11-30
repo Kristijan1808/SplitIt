@@ -1,10 +1,18 @@
+import {HomeDash} from "./src/HomeDash";
+import { BottomTabs } from "./src/BottomTabs";
+import { QuickAdd, type QuickKind } from "./src/QuickAdd";
+import { Welcome } from "./src/Welcome";
+import {ActivityScreen} from "./src/ActivityScreen";
+import {getColors, getPalette, DEFAULT_PALETTE, appearanceLabels, type PaletteId, type ThemeMode} from './src/palettes';
+import {PalettePicker} from './src/PalettePicker';
+import {LanguagePicker} from './src/LanguagePicker';
 import {ReceiptMark} from "./src/FineLine";
 import { DesktopSidebar } from "./src/DesktopSidebar";
 import translations from "./src/translations.json";
 import { Account, Plans } from "./src/Account";
 import { request } from "./src/api";
 import type { Session } from "./src/storage";
-import { useWindowDimensions } from "react-native";
+import { useWindowDimensions, useColorScheme } from "react-native";
 import { syncOutbox } from "./src/outbox";
 import { IdentityScreen } from "./src/IdentityScreen";
 import { ask } from "./src/WorkflowPanels";
@@ -29,6 +37,7 @@ import {
 import { StatusBar } from "expo-status-bar";
 import {
   api,
+  onAuthChange,
   setLegacyCredential,
   setParticipant,
   API_URL,
@@ -38,8 +47,6 @@ import { storage, SavedGroup } from "./src/storage";
 import type { Group, Expense } from "./src/types";
 import {
   UI,
-  light,
-  dark,
   Button,
   Card,
   Chip,
@@ -51,22 +58,38 @@ import {
   s,
 } from "./src/ui";
 import { GroupScreen, Snapshot } from "./src/GroupScreen";
+import { GroupStatsScreen, OverallStatsScreen } from "./src/StatsScreen";
+import { SettingsScreen } from "./src/SettingsScreen";
+import { MyGroupsScreen } from "./src/MyGroupsScreen";
+import { Tour, TourProvider, resetTours } from "./src/Tour";
+import { useFonts } from "expo-font";
+import { FONTS } from "./src/font";
+import { useKeyboardOpen } from "./src/keyboard";
 import { ExpenseEditor } from "./src/ExpenseEditor";
 import { GroupForm } from "./src/Forms";
 type Screen =
   | "home"
   | "groups"
   | "settings"
+  | "activity"
   | "create"
   | "join"
   | "group"
   | "expense"
   | "account"
-  | "plans";
+  | "plans"
+  | "welcome"
+  | "stats"
+  | "groupStats";
 export default function App() {
+  // Isti font kao web; ako se font ne učita (npr. greška), aplikacija ipak nastavlja sa sistemskim.
+  const [fontsLoaded, fontError] = useFonts(FONTS);
+  if (!fontsLoaded && !fontError) return null;
   return (
     <SafeAreaProvider>
-      <Main />
+      <TourProvider>
+        <Main />
+      </TourProvider>
     </SafeAreaProvider>
   );
 }
@@ -87,7 +110,10 @@ function Main() {
     return () => clearTimeout(timer);
   }, [notice]);
   const [locale, setLocale] = useState<"hr" | "en" | "de" | "ja">("hr");
-  const [isDark, setDark] = useState(false);
+  const systemTheme = useColorScheme();
+  const [themeMode, setThemeMode] = useState<ThemeMode>('system');
+  const [paletteId, setPaletteId] = useState<PaletteId>(DEFAULT_PALETTE);
+  const isDark = themeMode === 'dark' || themeMode === 'system' && systemTheme === 'dark';
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -98,27 +124,66 @@ function Main() {
   const [deviceScope, setDeviceScope] = useState("guest");
   const [data, setData] = useState<Snapshot | null>(null);
   const [tab, setTab] = useState("overview");
+  const keyboardOpen = useKeyboardOpen();
+  const [quick, setQuick] = useState(false);
+  // Brzo dodavanje ostaje prikazano još trenutak nakon zatvaranja (animacija zatvaranja, kao na webu).
+  const [quickShown, setQuickShown] = useState(false);
+  useEffect(() => {
+    if (quick) { setQuickShown(true); return; }
+    const timer = setTimeout(() => setQuickShown(false), 230);
+    return () => clearTimeout(timer);
+  }, [quick]);
+  const [startRegister, setStartRegister] = useState(false);
+  const needWelcome = useRef(false);
   const [editingExpense, setEditingExpense] = useState<Expense | undefined>();
   const [startCamera, setStartCamera] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
   const [initialCode, setInitialCode] = useState("");
+  // Profilna slika računa (za početnu i postavke); spremljena lokalno da se prikaže i bez mreže.
+  const [myAvatar, setMyAvatar] = useState<string | null>(null);
   const gate = useRef(false);
   const groupLoads = useRef(new Map<string, Promise<void>>());
   const groupsRef = useRef(groups);
-  const c = isDark ? dark : light;
+  const c = getColors(paletteId, isDark);
   const t = (hr: string, en: string) =>
     locale === "hr"
       ? hr
       : locale === "en"
         ? en
         : (translations[locale] as Record<string, string>)[en] || en;
+  // Jedan popis grupa na uređaju (isto kao web): grupe uređaja bez oznake računa vide se uvijek,
+  // grupe koje su došle s računa (account) vide se samo dok je taj račun prijavljen.
+  const allGroups = useRef<SavedGroup[]>([]);
+  const visibleFor = (list: SavedGroup[], uid?: string) => list.filter((g) => !g.account || g.account === uid);
+  const persistAll = async (all: SavedGroup[]) => {
+    allGroups.current = all;
+    await storage.write("groups", all);
+    const shown = visibleFor(all, scope.current === "guest" ? undefined : scope.current);
+    groupsRef.current = shown;
+    setGroups(shown);
+  };
   const persistGroups = async (next: SavedGroup[]) => {
-    await storage.write(
-      scope.current === "guest" ? "groups" : "groups." + scope.current,
-      next,
-    );
-    groupsRef.current = next;
-    setGroups(next);
+    const uid = scope.current === "guest" ? undefined : scope.current;
+    const hidden = allGroups.current.filter((g) => g.account && g.account !== uid && !next.some((x) => x.slug === g.slug));
+    await persistAll([...next, ...hidden]);
+  };
+  /**
+   * Pita server koje grupe s računa ovaj uređaj zapravo ima (stvorio ih je ili im se pridružio):
+   * te ostaju na uređaju i nakon odjave. drop: koje grupe s računa maknuti ako ih uređaj nema
+   * (one koje račun više ne vraća, ili sve grupe računa pri odjavi). Bez odgovora servera ne miče ništa.
+   */
+  const settleGroups = async (drop?: (g: SavedGroup) => boolean) => {
+    const flagged = allGroups.current.filter((g) => g.account);
+    if (!flagged.length) return;
+    let owned: Set<string>;
+    try { owned = new Set((await api.deviceAccess(flagged.map((g) => g.slug))).slugs); } catch { return; }
+    const next: SavedGroup[] = [];
+    for (const g of allGroups.current) {
+      if (!g.account) next.push(g);
+      else if (owned.has(g.slug) && g.accessType !== "REGISTERED_ONLY") next.push({ ...g, account: undefined });
+      else if (!drop?.(g)) next.push(g);
+    }
+    await persistAll(next);
   };
   const saveGroup = async (g: Group) => {
     const prior = groupsRef.current.find((x) => x.slug === g.slug);
@@ -127,6 +192,10 @@ function Main() {
     await persistGroups([
       {
         ...prior,
+        // Grupa stvorena/otvorena na ovom uređaju pripada uređaju i ostaje i nakon odjave;
+        // samo grupe "samo registrirani" (bez računa nisu dostupne) vežu se uz račun.
+        account: prior ? prior.account : g.accessType === "REGISTERED_ONLY" && scope.current !== "guest" ? scope.current : undefined,
+        accessType: g.accessType,
         archived: g.archived,
         avatar: g.avatar,
         memberCount: g.people.filter((p) => !p.inactive).length,
@@ -247,24 +316,39 @@ function Main() {
       const [a, gs, prefs] = await Promise.all([
         storage.legacySession(),
         storage.read<SavedGroup[]>("groups", []),
-        storage.read("prefs", { locale: "hr", dark: false }),
+        storage.read<{locale:string; dark?:boolean; mode?:ThemeMode; palette?:string}>("prefs", { locale: "hr" }),
       ]);
       setDeviceScope(a?.user.id || "guest");
       setLegacyCredential(a?.token);
       scope.current = a?.user.id || "guest";
       setSession(a);
-      const entries = a
-        ? await storage.read<SavedGroup[]>("groups." + a.user.id, gs)
-        : gs;
+      // Starije verzije su grupe prijavljenog računa držale u zasebnom popisu ("groups.<račun>"):
+      // spoje se u jedan popis s oznakom računa (stari popisi se ne brišu), a provjera servera
+      // zatim vrati grupe ovog uređaja (npr. "samo anonimni" stvorene dok si bio prijavljen).
+      const all = [...gs];
+      for (const key of await storage.keys("groups.")) {
+        const owner = key.slice("groups.".length);
+        if (!owner) continue;
+        for (const g of await storage.read<SavedGroup[]>(key, []))
+          if (!all.some((x) => x.slug === g.slug)) all.push({ ...g, account: g.account ?? owner });
+      }
+      allGroups.current = all;
+      if (all.length !== gs.length) await storage.write("groups", all);
+      const entries = visibleFor(all, a?.user.id);
       groupsRef.current = entries;
       setGroups(entries);
+      void settleGroups();
+      const guestChosen = await storage.read<boolean>("guestChosen", false);
+      // Prvo pokretanje (isto kao web): prijava, registracija ili nastavak bez računa, i kad na uređaju već ima grupa.
+      if (!a && !guestChosen) { needWelcome.current = true; setScreen("welcome"); }
       // Keep the initial Home screen; invitation links are handled separately.
       setLocale(
         ["de", "ja", "en"].includes(prefs.locale)
           ? (prefs.locale as "de" | "ja" | "en")
           : "hr",
       );
-      setDark(!!prefs.dark);
+      setThemeMode(['system','light','dark'].includes(prefs.mode || '') ? prefs.mode! : typeof prefs.dark === 'boolean' ? (prefs.dark ? 'dark' : 'light') : 'system');
+      setPaletteId(getPalette(prefs.palette).id);
     }).then(() => setReady(true));
   }, [run]);
   useEffect(() => {
@@ -306,13 +390,42 @@ function Main() {
   );
   const preferences = (
     language: "hr" | "en" | "de" | "ja",
-    darkMode: boolean,
+    mode: ThemeMode = themeMode,
+    palette: PaletteId = paletteId,
   ) =>
     void run(async () => {
-      await storage.write("prefs", { locale: language, dark: darkMode });
+      await storage.write("prefs", { locale: language, mode, palette });
       setLocale(language);
-      setDark(darkMode);
+      setThemeMode(mode);
+      setPaletteId(palette);
     });
+  useEffect(() => {
+    let live = true;
+    if (!session) { setMyAvatar(null); return; }
+    void storage.read<string | null>("avatar." + session.user.id, null).then((a) => { if (live && a) setMyAvatar(a); });
+    api.me().then(async (r) => { if (!live) return; setMyAvatar(r.user.avatarImage ?? null); await storage.write("avatar." + session.user.id, r.user.avatarImage ?? null); }).catch(() => {});
+    return () => { live = false; };
+  }, [session?.user.id, screen === "settings"]);
+  // Klizna prijava: spremi obnovljeni token; ako je prijava istekla, odjavi kao na webu.
+  const [authExpired, setAuthExpired] = useState(0);
+  useEffect(() => {
+    onAuthChange((e) => {
+      if ("expired" in e) return setAuthExpired((n) => n + 1);
+      setSession((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, token: e.token };
+        void storage.setSession(next);
+        return next;
+      });
+    });
+    return () => onAuthChange(undefined);
+  }, []);
+  useEffect(() => {
+    if (!authExpired) return;
+    void changeSession(null).then(() =>
+      notify(t("Prijava je istekla. Prijavi se ponovno.", "Your sign-in has expired. Please sign in again.")),
+    );
+  }, [authExpired]);
   async function changeSession(next: Session | null) {
     await storage.setSession(next);
     setLegacyCredential(next?.token);
@@ -321,40 +434,50 @@ function Main() {
     setParticipant(undefined);
     setData(null);
     setSession(next);
-    const list = await storage.read<SavedGroup[]>(
-      next ? "groups." + next.user.id : "groups",
-      [],
-    );
-    groupsRef.current = list;
-    setGroups(list);
+    const previous = session?.user.id;
+    const shown = visibleFor(allGroups.current, next?.user.id);
+    groupsRef.current = shown;
+    setGroups(shown);
+    if (next) {
+      // Odmah nakon prijave: grupe i podaci računa, pa postavke da se vidi da je prijava uspjela.
+      nav("settings");
+      void syncAccount(next);
+    } else if (previous) {
+      // Odjava: grupe ovog uređaja ostaju; grupe koje su došle s računa miču se s popisa uređaja.
+      void settleGroups((g) => g.account === previous);
+    }
     notify(
       next
         ? t("Prijava je uspjela.", "Signed in.")
         : t("Odjavljen/a si.", "Signed out."),
     );
   }
+  // Grupe računa: spoji s popisom uređaja, zatim provjeri koje od njih uređaj zapravo ima.
+  async function syncAccount(current = session) {
+    if (!current) return;
+    try {
+      const list = await request<(SavedGroup & { accessType?: string })[]>("/groups/mine");
+      if (scope.current !== current.user.id) return;
+      const local = allGroups.current, account = current.user.id;
+      await persistAll([
+        ...list.map((g) => {
+          const prev = local.find((x) => x.slug === g.slug);
+          // Grupa koja je već bila na uređaju ostaje "uređajska"; nova je došla s računa.
+          return { ...prev, ...g, ...(prev && !prev.account ? {} : { account }) };
+        }),
+        ...local.filter((x) => !list.some((g) => g.slug === x.slug)),
+      ]);
+      const listed = new Set(list.map((g) => g.slug));
+      // Grupe s računa koje račun više ne vraća (npr. "bez prijave"), a uređaj ih nema, miču se s popisa.
+      await settleGroups((g) => g.account === account && !listed.has(g.slug));
+    } catch (e) {
+      if (scope.current === current.user.id) setError(e instanceof Error ? e.message : String(e));
+    }
+  }
   useEffect(() => {
-    if (!ready || !session || screen !== "groups") return;
-    let active = true;
-    void request<SavedGroup[]>("/groups/mine")
-      .then(async (list) => {
-        if (!active) return;
-        const local = groupsRef.current;
-        await persistGroups([
-          ...list.map((g) => ({
-            ...local.find((x) => x.slug === g.slug),
-            ...g,
-          })),
-          ...local.filter((x) => !list.some((g) => g.slug === x.slug)),
-        ]);
-      })
-      .catch((e) => {
-        if (active) setError(e.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [ready, screen, session?.user.id]);
+    if (!ready || !session || (screen !== "groups" && screen !== "home")) return;
+    void syncAccount();
+  }, [ready, session?.user.id, screen]);
   const routeLoad = useRef(load);
   routeLoad.current = load;
   useEffect(() => {
@@ -364,25 +487,28 @@ function Main() {
       setRouted(false);
       try {
         const path = window.location.pathname.replace(/\/$/, "") || "/",
-          match = path.match(/^\/g\/([^/]+)(\/add-expense)?$/);
+          match = path.match(/^\/g\/([^/]+)(\/add-expense|\/stats)?$/);
         if (match) {
           const ok = await run(() =>
             routeLoad.current(decodeURIComponent(match[1])),
           );
           setEditingExpense(undefined);
           setStartCamera(false);
-          setScreen(ok ? (match[2] ? "expense" : "group") : "groups");
+          setScreen(ok ? (match[2] === "/stats" ? "groupStats" : match[2] ? "expense" : "group") : "groups");
         } else {
           const routes: Record<string, Screen> = {
             "/": "home",
             "/my-groups": "groups",
+            "/activity": "activity",
             "/settings": "settings",
             "/join": "join",
             "/new": "create",
             "/login": "account",
             "/subscriptions": "plans",
+            "/welcome": "welcome",
+            "/stats": "stats",
           };
-          setScreen(routes[path] || "home");
+          setScreen(path === "/" && needWelcome.current ? "welcome" : routes[path] || "home");
           if (path === "/join")
             setInitialCode(
               new URLSearchParams(window.location.search).get("code") || "",
@@ -404,16 +530,19 @@ function Main() {
       create: "/new",
       join: "/join",
       groups: "/my-groups",
+      activity: "/activity",
       account: "/login",
       plans: "/subscriptions",
       settings: "/settings",
+      welcome: "/welcome",
+      stats: "/stats",
     };
     const path =
       paths[screen] ||
       (data
         ? "/g/" +
           encodeURIComponent(data.group.slug) +
-          (screen === "expense" ? "/add-expense" : "")
+          (screen === "expense" ? "/add-expense" : screen === "groupStats" ? "/stats" : "")
         : "/");
     if (window.location.pathname !== path)
       window.history.pushState(
@@ -494,107 +623,10 @@ function Main() {
     !!data &&
     !data.offline &&
     !data.workflow.people.some((p) => p.mine && !p.inactive);
-  const groupList = (limit?: number) =>
-    (limit
-      ? groups.filter((g) => !g.archived).slice(0, limit)
-      : groups
-          .filter(
-            (g) =>
-              !!g.archived === showArchived &&
-              g.name.toLowerCase().includes(groupSearch.toLowerCase()),
-          )
-          .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
-    ).map((g, i) => (
-      <Card key={g.slug} style={{ width: grid && !limit ? "48%" : "100%", ...(limit?{paddingHorizontal:10,paddingVertical:4}:{}) }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${t("Otvori grupu", "Open group")} ${g.name}`}
-          disabled={busy}
-          onPress={() =>
-            void run(async () => {
-              await load(g.slug);
-              setTab("overview");
-              nav("group");
-            })
-          }
-          style={{ gap: 6, minHeight: limit?48:72,justifyContent:"center" }}
-        >
-          <View style={s.row}>
-            <View
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 14,
-                backgroundColor: c.tint,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {g.avatar?<Txt size={23}>{g.avatar}</Txt>:<Icon name="groups" size={22} color={c.accent}/>}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Txt bold size={18}>
-                {g.name}
-              </Txt>
-              <Txt muted size={12}>
-                {limit ? (g.memberCount ?? "—")+" "+t("članova","members") : g.code}
-                {!limit && g.participantName ? ` · ${g.participantName}` : ""}
-              </Txt>
-            </View>
-            {!!limit&&<Txt size={24} muted>›</Txt>}
-          </View>
-          {!limit&&<View style={s.between}>
-            <Txt muted size={12}>
-              {g.memberCount ?? "—"} {t("članova", "members")} ·{" "}
-              {g.draftCount ?? 0} {t("čeka podjelu", "awaiting split")}
-            </Txt>
-            <Txt
-              bold
-              style={{ color: (g.balance ?? 0) < 0 ? c.debt : c.accent }}
-            >
-              {g.balance === undefined
-                ? "—"
-                : `${g.balance > 0 ? "+" : ""}${g.balance.toFixed(2)} ${g.currency || "EUR"}`}
-            </Txt>
-          </View>}
-        </Pressable>
-        {!limit && (
-          <Button
-            secondary
-            label={
-              g.pinned
-                ? t("Makni iz omiljenih", "Unpin")
-                : t("Prikvači grupu", "Pin group")
-            }
-            onPress={() =>
-              void run(() =>
-                persistGroups(
-                  groupsRef.current.map((x) =>
-                    x.slug === g.slug ? { ...x, pinned: !x.pinned } : x,
-                  ),
-                ),
-              )
-            }
-          />
-        )}
-        {!limit && (
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={() => remove(g)}
-            style={{
-              minHeight: 44,
-              justifyContent: "center",
-              alignItems: "center",
-            }}
-          >
-            <Txt size={13} muted>
-              {t("Ukloni s ovog uređaja", "Remove from this device")}
-            </Txt>
-          </Pressable>
-        )}
-      </Card>
-    ));
+  // Donja traka: ne na ekranima koji je nemaju (kao web) ni dok je otvorena tipkovnica (prekrila bi polje).
+  const tabsShown = !desktop && screen !== "expense" && screen !== "groupStats" && screen !== "welcome" && !needsIdentity && !keyboardOpen;
+  // Ekrani preko cijelog zaslona na desktopu (kao web): dobrodošlica, prijava bez računa, "Tko ste vi?".
+  const fullScreen = screen === "welcome" || needsIdentity || (screen === "account" && !session);
   return (
     <UI.Provider value={{ c, t, busy }}>
       <View
@@ -602,12 +634,12 @@ function Main() {
           flex: 1,
           backgroundColor: c.bg,
           paddingTop: insets.top,
-          paddingLeft: desktop ? 240 : insets.left,
+          paddingLeft: desktop && !fullScreen ? 250 : insets.left,
           paddingRight: insets.right,
         }}
       >
         <StatusBar style={isDark ? "light" : "dark"} />
-        <View
+        {!["home", "activity", "welcome", "stats", "groupStats", "group", "settings", "groups", "expense", "account", "create", "join", "plans"].includes(screen) && (<View
           style={{
             height: 52,
             paddingHorizontal: 40,
@@ -617,13 +649,13 @@ function Main() {
           }}
         >
           <View style={s.row}>
-            {!["home", "groups", "settings"].includes(screen) && (
+            {!["home", "groups", "settings", "activity"].includes(screen) && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("Natrag", "Back")}
                 disabled={busy}
                 onPress={back}
-                style={{ width: 44, height: 44, justifyContent: "center" }}
+                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.card, alignItems: "center", justifyContent: "center" }}
               >
                 <Icon name="back" color={c.ink} />
               </Pressable>
@@ -640,13 +672,7 @@ function Main() {
             >
               <Icon name="check" size={21} color={c.bg} />
             </View>
-            <Txt bold size={22}>
-              SplitIt
-              <Txt bold size={22} style={{ color: c.accent }}>
-                {" "}
-                .
-              </Txt>
-            </Txt>
+            <Txt bold size={22}>{screen === "group" ? data?.group.name : screen === "settings" ? t("Postavke","Settings") : screen === "groups" ? t("Grupe","Groups") : ""}</Txt>
           </View>
           {
             <Pressable
@@ -664,7 +690,7 @@ function Main() {
               <Icon name="settings" color={c.accent} />
             </Pressable>
           }
-        </View>
+        </View>)}
         {!!notice && (
           <View
             accessibilityLiveRegion="polite"
@@ -714,194 +740,67 @@ function Main() {
         )}
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          // Android (Expo SDK 57) uvijek crta rub do ruba pa "resize" ne radi: i tamo treba "padding".
+          behavior={Platform.OS === "web" ? undefined : "padding"}
         >
           {!ready ? (
             <View style={{ flex: 1 }} />
           ) : (
             <>
+              {screen === "welcome" && (
+                <Welcome
+                  onLogin={() => { setStartRegister(false); nav("account"); }}
+                  onRegister={() => { setStartRegister(true); nav("account"); }}
+                  onGuest={() => void run(async () => { needWelcome.current = false; await storage.write("guestChosen", true); nav("home"); })}
+                  onJoin={(code) => void run(async () => { needWelcome.current = false; await storage.write("guestChosen", true); setInitialCode(code); nav("join"); })}
+                />
+              )}
               {screen === "account" && (
-                <Account session={session} change={changeSession} run={run} />
+                <Account key={startRegister ? "reg" : "log"} onBack={() => nav(session ? "settings" : "home")} startRegister={startRegister} session={session} change={changeSession} run={run} onSkip={() => void run(async () => { await storage.write("guestChosen", true); nav("home"); })} />
               )}
               {screen === "plans" && <Plans onHome={() => nav("home")} />}
               {screen === "home" && (
-                <Page>
-                  <Txt bold size={15}>{t("Početna","Home")}</Txt>
-                  <View style={[s.between,{paddingVertical:6}]}>
-                    <Txt bold size={31} style={{flex:1,letterSpacing:-1,lineHeight:35}}>{t("Dobra ekipa\ndijeli fer.","Good company\nshares fairly.")}</Txt><ReceiptMark/>
-                  </View>
-                  <Button label={t("Izradi grupu","Create group")} onPress={()=>nav("create")}/>
-                  <Button secondary label={t("Pridruži se kodom","Join with a code")} onPress={()=>nav("join")}/>
-                  <View style={s.between}>
-                    <Txt bold size={21}>
-                      {t("Tvoje grupe", "Your groups")}
-                    </Txt>
-                    <Txt muted>{groups.length}</Txt>
-                  </View>
-                  {groups.length ? (
-                    groupList(3)
-                  ) : (
-                    <Card>
-                      <Txt muted>
-                        {t(
-                          "Ovdje će se pojaviti grupe koje izradiš ili kojima se pridružiš.",
-                          "Groups you create or join will appear here.",
-                        )}
-                      </Txt>
-                    </Card>
-                  )}
-                </Page>
+                <HomeDash
+                  groups={groups}
+                  scope={deviceScope}
+                  onTodo={(slug, kind) => void run(async () => { await load(slug); setTab(kind === "claim" ? "overview" : "debts"); nav("group"); })}
+                  username={session?.user.username}
+                  avatar={myAvatar}
+                  onStats={() => nav("stats")}
+                  onOpen={(g) => void run(async () => { await load(g.slug); setTab("overview"); nav("group"); })}
+                  onCreate={() => nav("create")}
+                  onJoin={() => nav("join")}
+                  onAll={() => nav("groups")}
+                  onProfile={() => nav("settings")}
+                />
+              )}
+              {screen === "stats" && (
+                <OverallStatsScreen groups={groups} scope={deviceScope} onBack={() => nav("home")} />
+              )}
+              {screen === "groupStats" && data && (
+                <GroupStatsScreen data={data} participantId={current?.participantId} onBack={() => nav("group")}
+                  onOpenExpense={(e) => { setEditingExpense(e); setStartCamera(false); setEditorKey((k) => k + 1); nav("expense"); }} />
+              )}
+              {screen === "activity" && (
+                <ActivityScreen groups={groups} scope={deviceScope} onOpen={(slug) => void run(async () => { await load(slug); setTab("overview"); nav("group"); })} />
               )}
               {screen === "groups" && (
-                <Page wide>
-                  <Heading
-                    title={t("Moje grupe", "My groups")}
-                    subtitle={t(
-                      "Tvoja putovanja, večere i zajednički planovi.",
-                      "Your trips, dinners and shared plans.",
-                    )}
-                  />
-                  <View style={s.row}>
-                    <View style={{ flex: 1 }}>
-                      <Button
-                        icon="plus"
-                        label={t("Nova grupa", "New group")}
-                        onPress={() => nav("create")}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Button
-                        secondary
-                        label={t("Pridruži se", "Join")}
-                        onPress={() => nav("join")}
-                      />
-                    </View>
-                  </View>
-                  <Field
-                    label={t("Pretraži grupe", "Search groups")}
-                    value={groupSearch}
-                    onChange={setGroupSearch}
-                  />
-                  <View style={s.wrap}>
-                    <Chip
-                      label={t("Aktivne", "Active")}
-                      selected={!showArchived}
-                      onPress={() => setShowArchived(false)}
-                    />
-                    <Chip
-                      label={t("Arhivirane", "Archived")}
-                      selected={showArchived}
-                      onPress={() => setShowArchived(true)}
-                    />
-                  </View>
-                  {groups.length ? (
-                    <View
-                      style={{
-                        flexDirection: grid ? "row" : "column",
-                        flexWrap: "wrap",
-                        gap: 12,
-                      }}
-                    >
-                      {groupList()}
-                    </View>
-                  ) : (
-                    <Card>
-                      <Txt muted>
-                        {t(
-                          "Još nema spremljenih grupa.",
-                          "No saved groups yet.",
-                        )}
-                      </Txt>
-                    </Card>
-                  )}
-                </Page>
+                <MyGroupsScreen groups={groups} scope={deviceScope} onCreate={() => nav("create")} onJoin={() => nav("join")}
+                  onRemove={session ? undefined : (g) => remove(g)}
+                  onOpen={(g) => void run(async () => { await load(g.slug); setTab("overview"); nav("group"); })} />
               )}
               {screen === "settings" && (
-                <Page>
-                  <Heading title={t("Postavke", "Settings")} />
-                  <Card>
-                    <Txt bold>
-                      {session?.user.username ||
-                        t("Pristup bez računa", "Guest access")}
-                    </Txt>
-                    <Button
-                      secondary
-                      label={
-                        session
-                          ? t("Moj račun", "My account")
-                          : t("Prijava ili registracija", "Sign in or register")
-                      }
-                      onPress={() => nav("account")}
-                    />
-                    <Button
-                      secondary
-                      label={t("Planovi", "Plans")}
-                      onPress={() => nav("plans")}
-                    />
-                  </Card>
-                  <Card>
-                    <Txt bold>{t("Izgled", "Appearance")}</Txt>
-                    <View style={s.wrap}>
-                      <Chip
-                        label={t("Svijetlo", "Light")}
-                        selected={!isDark}
-                        onPress={() => preferences(locale, false)}
-                      />
-                      <Chip
-                        label={t("Tamno", "Dark")}
-                        selected={isDark}
-                        onPress={() => preferences(locale, true)}
-                      />
-                    </View>
-                    <Txt bold>{t("Jezik", "Language")}</Txt>
-                    <View style={s.wrap}>
-                      <Chip
-                        label="Deutsch"
-                        selected={locale === "de"}
-                        onPress={() => preferences("de", isDark)}
-                      />
-                      <Chip
-                        label="日本語"
-                        selected={locale === "ja"}
-                        onPress={() => preferences("ja", isDark)}
-                      />
-                      <Chip
-                        label="Hrvatski"
-                        selected={locale === "hr"}
-                        onPress={() => preferences("hr", isDark)}
-                      />
-                      <Chip
-                        label="English"
-                        selected={locale === "en"}
-                        onPress={() => preferences("en", isDark)}
-                      />
-                    </View>
-                  </Card>
-                  <Card>
-                    <Txt muted size={12}>
-                      SplitIt Mobile · 1.0.0
-                    </Txt>
-                    <Txt muted size={12}>
-                      {t(
-                        "Podatke osvježi povlačenjem zaslona grupe prema dolje.",
-                        "Pull down on a group screen to refresh its data.",
-                      )}
-                    </Txt>
-                    {!API_URL && (
-                      <Txt>
-                        {t(
-                          "API još nije konfiguriran.",
-                          "API is not configured yet.",
-                        )}
-                      </Txt>
-                    )}
-                  </Card>
-                </Page>
+                <SettingsScreen session={session} avatar={myAvatar} setAvatar={async (a) => { setMyAvatar(a); if (session) await storage.write("avatar." + session.user.id, a); }}
+                  locale={locale} themeMode={themeMode} paletteId={paletteId} preferences={preferences} run={run}
+                  onLogin={() => { setStartRegister(false); nav("account"); }} onRegister={() => { setStartRegister(true); nav("account"); }}
+                  onSignOut={() => void run(() => changeSession(null))} onPlans={() => nav("plans")}
+                  onTour={() => void resetTours().then(() => nav("home"))} />
               )}
               {(screen === "create" || screen === "join") && (
                 <GroupForm
                   key={`${screen}-${initialCode}`}
                   signedIn={!!session}
+                  onBack={() => nav(groups.length ? "groups" : "home")}
                   create={screen === "create"}
                   initialCode={screen === "join" ? initialCode : ""}
                   run={run}
@@ -957,6 +856,16 @@ function Main() {
                   run={run}
                   refresh={refresh}
                   participantId={current?.participantId}
+                  notify={notify}
+                  onBack={() => nav("groups")}
+                  onStats={() => nav("groupStats")}
+                  onLeft={async () => {
+                    const slug = data.group.slug;
+                    await persistGroups(groupsRef.current.filter((x) => x.slug !== slug));
+                    setParticipant(undefined);
+                    setData(null);
+                    nav("home");
+                  }}
                   choose={async (id) => {
                     await api.claim(data.group.slug, id);
                     setParticipant(id);
@@ -991,6 +900,8 @@ function Main() {
               {screen === "expense" && data && !needsIdentity && (
                 <ExpenseEditor
                   key={editorKey}
+                  onBack={() => nav("group")}
+                  avatars={Object.fromEntries(data.workflow.people.map((p) => [p.id, p.avatar]))}
                   expense={editingExpense}
                   participantId={current?.participantId}
                   offline={!!data.offline}
@@ -1021,67 +932,45 @@ function Main() {
             </>
           )}
         </KeyboardAvoidingView>
-        {desktop && !needsIdentity && (
-          <DesktopSidebar screen={screen} navigate={nav} />
+        {desktop && !fullScreen && (
+          <DesktopSidebar screen={screen} navigate={(id) => { setQuick(false); nav(id); }} onAdd={() => setQuick((q) => !q)}
+            groups={groups} currentSlug={data?.group.slug} user={session?.user} avatar={myAvatar}
+            onOpenGroup={(slug) => { setQuick(false); void run(async () => { await load(slug); setTab("overview"); nav("group"); }); }} />
         )}
-        {!desktop && screen !== "expense" && !needsIdentity && (
-          <View
-            style={{
-              flexDirection: desktop ? "column" : "row",
-              ...(desktop
-                ? {
-                    position: "absolute" as const,
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: 188,
-                    borderRightWidth: 1,
-                    paddingHorizontal: 10,
-                    gap: 10,
-                  }
-                : {}),
-              backgroundColor: c.card,
-              borderTopWidth: 1,
-              borderColor: c.line,
-              paddingTop: 6,
-              paddingBottom: Math.max(insets.bottom, 8),
+        {quickShown && (
+          <QuickAdd
+            closing={!quick}
+            groups={groups}
+            initialSlug={["group", "expense", "groupStats"].includes(screen) ? data?.group.slug : undefined}
+            bottomInset={insets.bottom}
+            onClose={() => setQuick(false)}
+            onCreate={() => { setQuick(false); nav("create"); }}
+            onJoin={() => { setQuick(false); nav("join"); }}
+            onPick={(slug: string, kind: QuickKind) => {
+              setQuick(false);
+              void run(async () => {
+                await load(slug);
+                if (kind === "pay") { setTab("debts"); nav("group"); return; }
+                setTab("overview");
+                setEditingExpense(undefined);
+                setStartCamera(kind === "scan");
+                setEditorKey((k) => k + 1);
+                nav("expense");
+              });
             }}
-          >
-            {(
-              [
-                ["home", "home", t("Početna", "Home")],
-                ["groups", "groups", t("Grupe", "Groups")],
-                ["settings", "settings", t("Postavke", "Settings")],
-              ] as [Screen, string, string][]
-            ).map(([id, icon, label]) => (
-              <Pressable
-                key={id}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: screen === id, disabled: busy }}
-                disabled={busy}
-                onPress={() => nav(id)}
-                style={{
-                  flex: desktop ? undefined : 1,
-                  flexDirection: desktop ? "row" : "column",
-                  minHeight: 50,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 3,
-                }}
-              >
-                <Icon name={icon} color={screen === id ? c.accent : c.muted} />
-                <Txt
-                  size={desktop ? 15 : 11}
-                  bold={screen === id}
-                  muted={screen !== id}
-                >
-                  {label}
-                </Txt>
-              </Pressable>
-            ))}
-          </View>
+          />
         )}
-        {(screen === "expense" || needsIdentity) && (
+        {tabsShown && (
+          <BottomTabs active={screen} open={quick} bottomInset={insets.bottom} onNavigate={(id) => { setQuick(false); nav(id); }} onAdd={() => setQuick((q) => !q)} />
+        )}
+        {/* Vodič kroz aplikaciju: pokazuje se jednom po ekranu, kad nije otvoren drugi prozor. */}
+        {ready && !busy && !quick && screen === "home" && <Tour key="home" id="home" scroll="home" lang={locale} />}
+        {ready && !busy && !quick && screen === "home" && <Tour key="todo" id="todo" scroll="home" after="home" lang={locale} />}
+        {ready && !busy && !quick && screen === "group" && data && !needsIdentity && <Tour key="group" id="group" scroll="group" lang={locale} />}
+        {ready && !quick && screen === "expense" && <Tour key={"bill" + editorKey} id="bill" scroll="bill" lang={locale} />}
+        {ready && !quick && screen === "expense" && <Tour key={"billItems" + editorKey} id="billItems" scroll="bill" after="bill" lang={locale} />}
+        {/* Ekrani bez donje trake (dobrodošlica, unos računa, "Tko ste vi?"…): razmak iznad Android/iOS navigacije. */}
+        {!tabsShown && !keyboardOpen && (
           <View style={{ height: insets.bottom }} />
         )}
         <Modal

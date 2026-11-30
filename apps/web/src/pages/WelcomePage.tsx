@@ -18,7 +18,7 @@ export function WelcomePage() {
   const [error, setError] = useState("");
   const [code, setCode] = useState("");
   const onGoogle = useCallback(async (credential: string) => {
-    try { setError(""); const r = await api.googleSignIn(credential); saveAuth(r.token, r.user); await syncAccountGroups(); navigate("/", { replace: true }); }
+    try { setError(""); const r = await api.googleSignIn(credential); saveAuth(r.token, r.user); await syncAccountGroups(); navigate("/settings", { replace: true }); }
     catch (e) { setError(e instanceof Error ? e.message : t("somethingWentWrong")); }
   }, [navigate, t]);
   const guest = () => { markGuest(); navigate("/", { replace: true }); };

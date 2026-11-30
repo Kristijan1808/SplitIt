@@ -12,6 +12,10 @@ export type SavedGroup = Pick<Group, "slug" | "name" | "code"> & {
   draftCount?: number;
   avatar?: string;
   memberCount?: number;
+  /** Id računa s kojeg je grupa došla na ovaj uređaj (prazno za grupe ovog uređaja: stvorene/otvorene ovdje). */
+  account?: string;
+  /** Vrsta pristupa (ako je poznata): grupe "samo registrirani" uvijek idu uz račun. */
+  accessType?: string;
 };
 // Only read old credentials to preserve existing group ownership and queued bills.
 export type Session = {token:string;user:{id:string;username?:string}};
@@ -37,6 +41,15 @@ export const storage = {
       return JSON.parse(raw);
     } catch {
       return fallback;
+    }
+  },
+  /** Ključevi koji počinju zadanim prefiksom (bez "splitit."), npr. stari popisi grupa po računu. */
+  async keys(prefix: string): Promise<string[]> {
+    try {
+      const all = await AsyncStorage.getAllKeys();
+      return all.filter((k) => k.startsWith(`splitit.${prefix}`)).map((k) => k.slice("splitit.".length));
+    } catch {
+      return [];
     }
   },
   async write(key: string, value: unknown) {

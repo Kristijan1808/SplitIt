@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { LogOut, X } from "lucide-react";
 import { useOverview, money, tileClass } from "../overview";
+import { GroupIcon } from "../components/GroupIcon";
+import { settleWithServer } from "../accountSync";
 import { api } from "../api";
 import { clearAuth, getAuthUser, isLoggedIn } from "../auth";
 import { ConfirmationModal } from "../components/ConfirmationModal";
@@ -34,7 +36,11 @@ export function MyGroupsPage() {
         const accountGroups = await api.getMyGroups();
         if (cancelled) return;
         const user = getAuthUser();
-        if (user?.id) mergeAccountGroups(user.id, accountGroups);
+        if (user?.id) {
+          mergeAccountGroups(user.id, accountGroups);
+          await settleWithServer(user.id, new Set(accountGroups.map((g) => g.slug)));
+          if (cancelled) return;
+        }
         setAccountList(true);
         setGroups(getSavedGroups());
       } catch (loadError) {
@@ -92,9 +98,9 @@ export function MyGroupsPage() {
             return (
             <div className="zGroupWrap" key={group.slug}>
               <Link className="zGroup" to={`/g/${group.slug}`} aria-label={`${t("open")} ${group.name}`}>
-                <i className={tileClass(group.name)}>{o?.avatar?.startsWith("data:image/")?<img src={o.avatar} alt="" />:group.name.charAt(0).toUpperCase()}</i>
+                <i className={tileClass(group.name)}><GroupIcon avatar={o?.avatar} name={group.name} /></i>
                 <div className="zGroupMid"><strong>{group.name}</strong><small>{o?.members!==undefined?`${o.members} ${t("membersShort")}`:group.code?`${t("code")}: ${group.code}`:""}</small></div>
-                {b!==undefined&&<div className="zGroupBal"><small>{Math.abs(b)<.005?"":b>0?"+":"−"}</small><b className={Math.abs(b)<.005?"":b>0?"zPos":"zNeg"}>{money(Math.abs(b),o?.currency)}</b></div>}
+                {b!==undefined&&<div className="zGroupBal"><small>{Math.abs(b)<.005?"":b>0?"+":"−"}</small><b className={Math.abs(b)<.005?"":b>0?"zPos":"zNeg"}>{Math.abs(b)<.005?"":b>0?"+":"−"}{money(Math.abs(b),o?.currency)}</b></div>}
               </Link>
               {!accountList && <button type="button" className="zGroupX" onClick={() => handleDeleteGroup(group)} aria-label={`Delete ${group.name} from My Groups`} title="Delete from My Groups"><X size={14} strokeWidth={2.5} /></button>}
             </div>);

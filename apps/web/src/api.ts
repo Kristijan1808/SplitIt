@@ -22,6 +22,7 @@ import {
 import { startApiLoading, endApiLoading } from "./loading";
 import { getStoredLanguage, translations } from "./i18n";
 import { showToast } from "./notifications";
+import { adoptAuthHeaders } from "./auth";
 
 type DraftItemShareRequest = {
   personId: string;
@@ -98,7 +99,8 @@ export type DraftExpense = {
   items: DraftExpenseItem[];
 };
 
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4000";
+// Bez kose crte na kraju, inače nastaju adrese poput "…ms//guest-session".
+const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
 
 async function responseJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
@@ -118,7 +120,7 @@ async function responseJson<T>(response: Response): Promise<T> {
     // Kod 403 prikaži stvarni razlog sa servera (npr. „Ponovno se pridruži grupi kodom i lozinkom.”), a ne općenitu poruku.
     if (response.status === 403) {
       showToast(raw && raw !== "Request failed" && raw !== "Forbidden" ? text : messages.forbiddenAction);
-    } else if (response.status === 401) {
+    } else if (response.status === 401 && response.headers.get("X-SplitIt-Auth") !== "expired") {
       showToast(messages.unauthorizedMessage);
     }
     const requestError = new Error(text) as Error & { status: number };
@@ -189,6 +191,7 @@ async function request<T>(
       throw Object.assign(new TypeError(msg[lang] ?? msg.en), { cause: networkError, offline: true });
     }
 
+    if (adoptAuthHeaders(response, token)) showToast(translations[getStoredLanguage()].sessionExpired);
     const data = await responseJson<T>(response);
     if (slug && options?.method && options.method !== "GET") {
       window.dispatchEvent(
@@ -207,6 +210,8 @@ export const api = {
   me: () => request<{ user: AuthUser }>("/auth/me", undefined, { background: true }),
   setProfileImage: (image: string | null) =>
     request<{ ok: boolean }>("/auth/me/avatar", { method: "PATCH", body: JSON.stringify({ image }) }),
+  changePassword: (body: { currentPassword: string; newPassword: string; repeatPassword: string }) =>
+    request<{ ok: boolean }>("/auth/me/password", { method: "POST", body: JSON.stringify(body) }),
   settings:(slug:string,body:{currency?:string;avatar?:string;archived?:boolean})=>request(`/groups/${slug}/workflow/settings`,{method:"PATCH",body:JSON.stringify(body)}),
   release:(slug:string,id:string)=>request(`/groups/${slug}/workflow/people/${id}/release`,{method:"POST"}),
   role:(slug:string,id:string,role:"ADMIN"|"MEMBER")=>request(`/groups/${slug}/workflow/people/${id}/role`,{method:"PATCH",body:JSON.stringify({role})}),
@@ -219,15 +224,19 @@ export const api = {
     authRequest<{ token: string; user: AuthUser }>("/register", body),
   googleSignIn: (credential: string) =>
     authRequest<{ token: string; user: AuthUser }>("/google", { credential }),
-  getMyGroups: () => request<AccountGroup[]>("/groups/mine"),
+  getMyGroups: (opts: { background?: boolean } = {}) => request<AccountGroup[]>("/groups/mine", undefined, { background: !!opts.background }),
+  /** Koje od navedenih grupa ovaj uređaj već ima (vidi accountSync.settleWithServer). */
+  deviceAccess: (slugs: string[]) => request<{ slugs: string[] }>("/groups/device-access", { method: "POST", body: JSON.stringify({ slugs }) }, { background: true }),
   createExpense:(slug:string,body:CreateDraftExpenseRequest)=>request<Expense>(`/groups/${slug}/expenses`,{method:"POST",body:JSON.stringify(body)}),
   updateExpense: (slug: string, expenseId: string, body: UpdateExpenseRequest) =>
     request<Expense>(`/groups/${slug}/expenses/${expenseId}`, {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
-  workflow: (slug: string) => request<Workflow>(`/groups/${slug}/workflow`),
+  workflow: (slug: string, opts: { background?: boolean } = {}) => request<Workflow>(`/groups/${slug}/workflow`, undefined, { background: !!opts.background }),
   claim: (slug:string,personId:string)=>request(`/groups/${slug}/workflow/identity`,{method:"POST",body:JSON.stringify({personId})}),
+  /** "Nema me na popisu": doda novo ime u grupu i poveže ga s ovim uređajem (isto kao Expo). */
+  createIdentity: (slug:string,name:string)=>request<{ok:boolean;personId:string}>(`/groups/${slug}/workflow/identity`,{method:"POST",body:JSON.stringify({name})}),
   transfer: (slug: string, body: {
     requestId: string;
     fromId: string;
@@ -255,7 +264,7 @@ export const api = {
       `/groups/${slug}/${finalized ? "expenses" : "draft-expenses"}/${id}/items/${itemId}/mine`,
       { method: "PATCH", body: JSON.stringify(typeof selected === "number" ? { units: selected } : { selected }) },
     ),
-  parseBillImage: async (file: File, attempt = 1): Promise<{ items: ParsedBillItem[] }> => {
+  parseBillImage: async (file: File, attempt = 1): Promise<{ items: ParsedBillItem[]; merchant?: string | null }> => {
     startApiLoading();
 
     try {
@@ -271,8 +280,9 @@ export const api = {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body: formData,
       });
+      if (adoptAuthHeaders(response, token)) showToast(translations[getStoredLanguage()].sessionExpired);
 
-      return responseJson<{ items: ParsedBillItem[] }>(response);
+      return responseJson<{ items: ParsedBillItem[]; merchant?: string | null }>(response);
     } finally {
       endApiLoading();
     }
@@ -308,8 +318,9 @@ export const api = {
     return group;
   },
 
-  getGroupSnapshot: async (slug: string) => {
-    const snapshot = await request<GroupSnapshot>(`/groups/${slug}/snapshot`);
+  /** background: bez zaslona za učitavanje (npr. sažetak na početnoj), da korisnik može nastaviti raditi. */
+  getGroupSnapshot: async (slug: string, opts: { background?: boolean } = {}) => {
+    const snapshot = await request<GroupSnapshot>(`/groups/${slug}/snapshot`, undefined, { background: !!opts.background });
     syncSavedGroupToLocalStorage(snapshot.group);
     return snapshot;
   },

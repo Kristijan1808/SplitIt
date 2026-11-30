@@ -221,7 +221,7 @@ export type SettlementResult = {
 
 export type Workflow = {
  avatar: string; archived: boolean; canAdmin: boolean; canOwn: boolean;
- people: {id:string;name:string;role?:string;claimed:boolean;mine:boolean;inactive:boolean}[];
+ people: {id:string;name:string;role?:string;claimed:boolean;mine:boolean;inactive:boolean;avatar?:string|null}[];
  selections: {draftId:string;personId:string;status:"DONE"|"SKIP"|"PENDING"}[];
  transfers: {id:string;fromId:string;toId:string;amount:number;note?:string;occurredAt:string;voidedAt?:string;canManage:boolean}[];
 };

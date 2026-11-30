@@ -20,7 +20,7 @@
 .zTabs.small .zTab{height:38px}
 .zField{display:grid;background:var(--panel-bg);border-radius:16px;padding:8px 14px;box-shadow:var(--shadow-card)}
 .zField>b,.zField>label{font-size:11px;color:var(--gray);font-weight:700}
-.zField input,.zField select,.zField textarea{border:0!important;background:transparent!important;box-shadow:none!important;padding:4px 0!important;min-height:0!important;font-size:16px;font-weight:800;color:var(--black);width:100%;outline:0}
+.zField input,.zField select,.zField textarea{border:0!important;background:transparent!important;box-shadow:none!important;padding:4px 0!important;min-height:0;font-size:16px;font-weight:800;color:var(--black);width:100%;outline:0}
 .zAv{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none;background:var(--tint);color:var(--black);overflow:hidden;font-style:normal}
 .zAv img{width:100%;height:100%;object-fit:cover}
 .zAv.s{width:26px;height:26px;font-size:11px;border:2px solid var(--panel-bg);margin-left:-6px}
@@ -56,7 +56,7 @@
 .zGroupWrap{position:relative}
 .zGroup{display:flex;align-items:center;gap:14px;background:var(--panel-bg);border-radius:20px;padding:14px 16px;box-shadow:var(--shadow-card)}
 .zGroupMid{flex:1;min-width:0;display:grid}.zGroupMid strong{font-size:17px;font-weight:800}.zGroupMid small{color:var(--gray);font-size:14px}
-.zGroupBal{display:grid;text-align:right}.zGroupBal small{display:none}.zGroupBal b{font-size:18px;font-weight:800;color:var(--gray)}
+.zGroupBal{display:grid;text-align:right}.zGroupBal small{display:none}.zGroupBal b{font-size:18px;font-weight:800;color:var(--gray)}.zGroupBal b.zPos{color:var(--success)}.zGroupBal b.zNeg{color:var(--debt)}
 .zGroupX{position:absolute;top:-6px;right:-4px;width:26px;height:26px;border-radius:13px;border:0;background:var(--panel-bg);color:var(--gray);box-shadow:var(--shadow-card);display:grid;place-items:center}
 @media(min-width:1024px){.zGroups{grid-template-columns:repeat(3,1fr)}.zGroup{flex-wrap:wrap}.zGroupBal{width:100%;text-align:left}}
 .zMember{flex-wrap:wrap}.zMemberActions{display:flex;gap:6px;flex-wrap:wrap;width:100%;padding-left:56px}
@@ -137,7 +137,7 @@
 .zAuth{display:grid;gap:12px}
 .zAuth .authForm{margin-top:4px}
 .zAuth .authDivider{display:none}
-.zTextBtn{background:transparent!important;box-shadow:none!important;border:0;color:var(--accent);font-weight:800;font-size:15px;min-height:40px;padding:0;text-align:left;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.zTextBtn{background:transparent;box-shadow:none;border:0;color:var(--accent);font-weight:800;font-size:15px;min-height:40px;padding:0;text-align:left;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .fl form.form>.primaryButton{background:var(--accent)}
 .fl form.form>.primaryButton,.fl form.form>button[type=submit]{min-height:56px;border-radius:28px}
 .fl .subscriptionPlans{display:grid;gap:12px}
@@ -166,14 +166,16 @@
 .zAdmin button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
 .zAdmin .sharePicker{display:flex;flex-wrap:wrap;gap:8px}
 .zAdmin>button:last-of-type{background:var(--debt-tint);color:var(--debt)}
-.fl .zTop .zH2{font-size:17px!important;letter-spacing:0!important}
-.fl .inlineInput input{border:0!important;background:var(--panel-bg)!important}
+.fl .zTop .zH2{font-size:17px;letter-spacing:0}
+.fl .inlineInput input{border:0!important;background:var(--panel-bg)}
+.fl .inlineInput{flex-wrap:wrap}.fl .inlineInput input{min-width:0}
+.fl .inlineInput .validationMessage{order:3;flex-basis:100%;padding:0 12px}
 .fl .zField input{min-height:28px!important}
 .fl form.form .zField,.fl .zAuth .zField{min-height:0}
 .zLoginHero{display:none}
 @media(min-width:1024px){
  .dFrame:has(.zLoginPage) .dSide{display:none}.dFrame:has(.zLoginPage) .dMain{padding-left:0}
- .fl .page.zLoginPage{max-width:none!important;padding:0!important;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);min-height:100dvh}
+ .fl .page.zLoginPage{max-width:none;padding:0;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);min-height:100dvh}
  .zLoginHero{display:flex;flex-direction:column;justify-content:flex-end;background:var(--hero);color:#fff;padding:64px}
  .zLoginHero i{width:58px;height:58px;border-radius:16px;background:#fff;color:var(--accent);display:grid;place-items:center;font-size:28px;font-weight:800;font-style:normal}
  .zLoginHero h2{font-size:46px;line-height:1.05;letter-spacing:-.04em;font-weight:800;margin:32px 0 0;color:#fff}
@@ -250,9 +252,9 @@
 .zExpPreviewSave{margin-top:14px;gap:10px}
 .zExpPreviewSave .kbd,.kbd{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:6px;background:rgb(255 255 255/.18);font-size:11px;font-weight:800}
 .zAmountHero{text-align:center;padding:8px 0 4px}
-.zAmountLabel{display:grid!important;justify-items:center;gap:2px}
+.zAmountLabel{display:grid;justify-items:center;gap:2px}
 .zAmountLabel>span:first-child{font-size:13px;color:var(--gray);font-weight:600}
-.fl .zAmountInput{font-size:52px!important;font-weight:800;letter-spacing:-2px;text-align:center;border:0!important;background:transparent!important;box-shadow:none!important;width:100%;max-width:360px;min-height:72px!important;padding:0!important;color:var(--black)}
+.fl .zAmountInput{font-size:52px;font-weight:800;letter-spacing:-2px;text-align:center;border:0;background:transparent;box-shadow:none!important;width:100%;max-width:360px;min-height:72px;padding:0!important;color:var(--black)}
 .fl .zAmountInput:focus{outline:none;border-bottom:3px solid var(--accent)!important}
 .fl .expenseModeSelector{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:4px;border-radius:22px;background:var(--page-bg)}
 .fl .expenseModeSelector .expenseModeOption{border:0;border-radius:18px;padding:8px 10px;background:transparent;min-height:44px;box-shadow:none}
@@ -270,7 +272,7 @@
 .zMineInline input[type=number]{width:64px}
 @media(min-width:1024px){.dMain .page.wide:has(.zExpGrid){max-width:1120px}}
 .fl .expenseModeSelector .expenseModeOption.selected,.fl .expenseModeSelector .expenseModeOption.selected:hover{background:var(--accent)!important;color:var(--on-accent)!important;border:0!important}
-.fl .expenseModeSelector .expenseModeOption:not(.selected){border:0!important;background:transparent!important}
+.fl .expenseModeSelector .expenseModeOption:not(.selected){border:0;background:transparent}
 .zExpGrid .formCard>.sectionHeaderWithButton:first-child{display:none}
 .zExpGrid .formCard .form{display:flex;flex-direction:column}
 .zExpGrid .zAmountHero{order:-3}.zExpGrid .expenseModeSelector{order:-2}.zExpGrid .payersSection{order:-1}
@@ -328,7 +330,7 @@
 .fl .zScanReview>.secondaryButton{margin:10px 0 6px}
 
 /* ===== Dobrodošlica ===== */
-.zBare .dMain,.zBare{padding:0!important}
+.zBare .dMain,.zBare{padding:0}
 .zWelcome{min-height:100dvh;display:grid;background:var(--page-bg)}
 .zWelcomeHero{display:none}
 .zWelcomeBody{display:flex;flex-direction:column;justify-content:space-between;gap:28px;padding:max(40px,env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));max-width:460px;width:100%;margin:0 auto;box-sizing:border-box}
@@ -378,7 +380,7 @@
 .fl .page.zSettings{max-width:680px;gap:10px}
 .zSettings .zH1{margin-bottom:6px}
 .zSettings>.zLbl{margin:16px 6px 0}
-.zSetCard{padding:22px 24px!important;border-radius:24px}
+.zSetCard{padding:22px 24px;border-radius:24px}
 .zSetProfile{display:flex;align-items:center;gap:16px}
 .zSetProfile .grow{display:grid;gap:4px;min-width:0}
 .zSetBtns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
@@ -414,10 +416,10 @@
 .zHistKind{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;background:var(--page-bg);font-weight:800;font-size:11px;color:var(--gray)}
 
 /* ===== Unos računa: redoslijed i pregled na dnu ===== */
-@media(min-width:1024px){.zExpGrid{grid-template-columns:minmax(0,1fr)!important}.zExpPreview{position:static!important}.dMain .page.wide:has(.zExpGrid){max-width:760px!important}}
-.zExpGrid .zBottom{display:none!important}
-.zExpPreview{display:grid!important}
-.zExpPreview .zExpPreviewTotal,.zExpPreview .zExpPreviewSave{display:flex!important}
+@media(min-width:1024px){.zExpGrid{grid-template-columns:minmax(0,1fr)}.zExpPreview{position:static}.dMain .page.wide:has(.zExpGrid){max-width:760px}}
+.zExpGrid .zBottom{display:none}
+.zExpPreview{display:grid}
+.zExpPreview .zExpPreviewTotal,.zExpPreview .zExpPreviewSave{display:flex}
 .zExpPreview .zExpPreviewTotal{display:block!important}
 .zExpGrid .expenseModeSelector{order:-10}
 .zExpGrid .rpTitle{order:-9}
@@ -433,10 +435,10 @@
 .zPeopleSummary{display:flex;align-items:center;gap:12px;background:var(--panel-bg);border-radius:16px;padding:12px 14px}
 .zPeopleSummary .grow{flex:1;min-width:0;display:grid;gap:2px}
 .equalExpenseSection{display:grid;gap:10px}
-.equalExpenseParticipants[hidden]{display:none!important}
+.equalExpenseParticipants[hidden]{display:none}
 .zExpPreviewSave{justify-content:center;align-items:center;min-height:56px}
-@media(max-width:1023px){.zExpPreview{padding:18px!important;margin-bottom:calc(16px + env(safe-area-inset-bottom))}}
-.fl .zExpGrid .equalExpenseSection,.fl .zExpGrid .payersSection{background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}
+@media(max-width:1023px){.zExpPreview{padding:18px;margin-bottom:calc(16px + env(safe-area-inset-bottom))}}
+.fl .zExpGrid .equalExpenseSection,.fl .zExpGrid .payersSection{background:transparent!important;border:0;box-shadow:none!important;padding:0!important}
 .fl .zExpGrid .payersSection>.secondaryButton{box-shadow:none!important;background:var(--panel-bg)!important;border-radius:16px!important;min-height:56px;padding:0 16px!important}
 .fl .zExpGrid .equalExpenseParticipants{background:var(--panel-bg);border-radius:16px;padding:14px;border:0}
 .zPeopleSummary{border:0}
@@ -445,7 +447,7 @@
 /* ===== Mobitel: odabir stavki preko cijelog ekrana ===== */
 @media(max-width:1023px){
  .zOverlay:has(.zClaimSheet){align-items:stretch;background:var(--page-bg)}
- .zClaimSheet{width:100%;max-width:none;height:100dvh;max-height:none!important;border-radius:0!important;padding:max(16px,env(safe-area-inset-top)) 16px 0!important}
+ .zClaimSheet{width:100%;max-width:none;height:100dvh;max-height:none;border-radius:0!important;padding:max(16px,env(safe-area-inset-top)) 16px 0}
  .zClaimSheet:before{display:none!important}
  .zClaimSheet .zSheetHead{flex-direction:row-reverse;justify-content:flex-end}
  .zClaimSheet .zSheetHead .grow{text-align:left}
@@ -509,11 +511,11 @@
  .fl .card:has(>.facetStats),.fl .card:has(>.zDetailSlot:not(:empty)){grid-template-columns:minmax(0,1fr) minmax(360px,440px)!important}
 }
 .zDetail,.zClaimSheet{--zd-pad:20px}
-.zDetail .zItems,.zClaimSheet .zItems{background:transparent!important;box-shadow:none!important;border:0!important;padding:0!important;border-radius:0!important;margin:4px 0}
-.zDetail .zItems.expense-items,.zClaimSheet .zItems.expense-items{border-left:0!important;outline:0!important}
-.zDetail .zItem,.zClaimSheet .zItem{padding:10px 2px;min-height:56px;background:transparent!important;box-shadow:none!important;border-radius:0!important}
+.zDetail .zItems,.zClaimSheet .zItems{background:transparent;box-shadow:none;border:0;padding:0;border-radius:0;margin:4px 0}
+.zDetail .zItems.expense-items,.zClaimSheet .zItems.expense-items{border-left:0;outline:0}
+.zDetail .zItem,.zClaimSheet .zItem{padding:10px 2px;min-height:56px;background:transparent;box-shadow:none;border-radius:0}
 .zDetail .zClaimBanner,.zClaimSheet .zClaimBanner{margin:4px 0 6px;border-radius:16px}
-.zDetail .zShareBar,.zClaimSheet .zShareBar{background:var(--tint)!important;box-shadow:none!important;border:0!important;border-radius:18px!important;padding:12px 14px!important;margin:8px 0 0!important;display:flex;align-items:center;justify-content:space-between}
+.zDetail .zShareBar,.zClaimSheet .zShareBar{background:var(--tint);box-shadow:none;border:0;border-radius:18px;padding:12px 14px;margin:8px 0 0;display:flex;align-items:center;justify-content:space-between}
 .zShareBar small{font-size:11px;font-weight:800;letter-spacing:1px;color:var(--gray);display:block}
 .zShareBar strong{font-size:24px;font-weight:800}
 .zWhoHead{margin:18px 2px 6px}
@@ -532,13 +534,13 @@
 /* ===== v15: desni stupac grupe kao jedan blok ===== */
 .zSideCol{display:grid;gap:16px;min-width:0}
 @media(min-width:1024px){
- .fl .card:has(>.zSideCol){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(360px,440px)!important;grid-template-rows:auto auto 1fr;column-gap:24px;row-gap:12px;align-items:start}
+ .fl .card:has(>.zSideCol){display:grid!important;grid-template-columns:minmax(0,1fr) minmax(360px,440px);grid-template-rows:auto auto 1fr;column-gap:24px;row-gap:12px;align-items:start}
  .fl .card:has(>.zSideCol)>*{grid-column:1}
  .fl .card:has(>.zSideCol)>.zSideCol{grid-column:2;grid-row:1 / 4;position:sticky;top:20px;align-self:start}
  .zSideCol:has(.zDetailSlot:not(:empty)) .owedCard{display:none}
  .zSideCol .zDetail{max-height:calc(100dvh - 230px)}
 }
-.fl .card:has(>.zSideCol){background:transparent!important;box-shadow:none!important;padding:0!important;border:0!important}
+.fl .card:has(>.zSideCol){background:transparent!important;box-shadow:none!important;padding:0;border:0}
 .zItem .zWho .zAvs:empty{display:none}
 .zItem .zWho{display:flex;align-items:center;gap:6px}
 
@@ -551,20 +553,20 @@
 .zDraftItem{display:grid;gap:10px;background:var(--panel-bg);border-radius:20px;padding:14px;box-shadow:var(--shadow-card,none)}
 .zDraftTop{display:flex;align-items:center;gap:10px}
 .zDraftNo{width:28px;height:28px;border-radius:50%;background:var(--tint);color:var(--accent);display:grid;place-items:center;font-size:12px;font-weight:800;flex:none}
-.zDraftName{flex:1;min-width:0;display:grid;gap:4px;margin:0!important}
+.zDraftName{flex:1;min-width:0;display:grid;gap:4px;margin:0}
 .fl .zDraftName input{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--page-bg);padding:0 12px;font-weight:700;font-size:15px;box-shadow:none}
 .zDraftDel{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--gray);display:grid;place-items:center;cursor:pointer;flex:none}
 .zDraftDel:hover:not(:disabled){background:var(--debt-tint);color:var(--debt)}
 .zDraftDel:disabled{opacity:.3;cursor:default}
 .zDraftMid{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-left:38px}
-.zDraftPrice{display:flex;align-items:center;gap:6px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--page-bg);padding:0 10px;margin:0!important;width:120px}
-.fl .zDraftPrice input{flex:1;min-width:0;border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;min-height:0!important;font-weight:700;font-size:15px;text-align:right}
+.zDraftPrice{display:flex;align-items:center;gap:6px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--page-bg);padding:0 10px;margin:0;width:120px}
+.fl .zDraftPrice input{flex:1;min-width:0;border:0;background:transparent!important;box-shadow:none!important;padding:0!important;min-height:0!important;font-weight:700;font-size:15px;text-align:right}
 .zDraftPrice span{font-size:12px;color:var(--gray);font-weight:700}
 .zDraftX{color:var(--gray);font-weight:700}
 .fl .zDraftMid .rpQty{display:inline-flex;align-items:center;height:44px;border-radius:22px;background:var(--page-bg);border:1px solid var(--line);overflow:hidden}
 .fl .zDraftMid .rpQty button{width:38px;height:42px;border:0;background:transparent;color:var(--accent);font-size:18px;font-weight:800;cursor:pointer}
 .fl .zDraftMid .rpQty button:disabled{opacity:.35}
-.fl .zDraftMid .rpQty input{width:40px;border:0!important;background:transparent!important;text-align:center;font-weight:800;padding:0!important;min-height:0!important;box-shadow:none!important;-moz-appearance:textfield}
+.fl .zDraftMid .rpQty input{width:40px;border:0;background:transparent!important;text-align:center;font-weight:800;padding:0!important;min-height:0!important;box-shadow:none!important;-moz-appearance:textfield}
 .zDraftMid .rpQty input::-webkit-inner-spin-button{-webkit-appearance:none}
 .zDraftTotal{margin-left:auto;font-size:16px;white-space:nowrap}
 .zDraftPeople{display:flex;flex-wrap:wrap;gap:8px;padding-left:38px;align-items:center}
@@ -583,10 +585,10 @@
 @media(max-width:480px){.zDraftMid,.zDraftPeople{padding-left:0}.zDraftPrice{width:110px}}
 
 /* ===== v15: vrh unosa (način + valuta) ===== */
-.fl .zExpGrid .expenseModeSelector{display:grid!important;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:24px;background:var(--panel-bg);box-shadow:var(--shadow-card,none);border:0}
-.fl .zExpGrid .expenseModeSelector .expenseModeOption{min-height:44px;border-radius:20px!important;justify-content:center;text-align:center;display:flex;align-items:center}
+.fl .zExpGrid .expenseModeSelector{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:24px;background:var(--panel-bg);box-shadow:var(--shadow-card,none);border:0}
+.fl .zExpGrid .expenseModeSelector .expenseModeOption{min-height:44px;border-radius:20px;justify-content:center;text-align:center;display:flex;align-items:center}
 .fl .zExpGrid .expenseModeSelector .expenseModeOption strong{font-size:14px}
-.fl .zExpGrid .zCurrency{display:flex!important;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:6px 8px 6px 16px;border-radius:18px;box-shadow:var(--shadow-card,none);font-size:14px;font-weight:700;color:var(--black)}
+.fl .zExpGrid .zCurrency{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:6px 8px 6px 16px;border-radius:18px;box-shadow:var(--shadow-card,none);font-size:14px;font-weight:700;color:var(--black)}
 .fl .zExpGrid .zCurrency select{width:auto;min-width:150px;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--page-bg);font-weight:800;padding:0 12px;box-shadow:none}
 .fl .zExpGrid .rpTitle{gap:10px}
 
@@ -619,7 +621,7 @@
 
 /* ===== v17: iznos — jasno polje za unos ===== */
 .fl .zExpGrid .zAmountHero,.fl .zAmountHero{background:var(--panel-bg);border-radius:22px;padding:14px 16px 16px;text-align:center}
-.fl .zAmountLabel{gap:8px!important}
+.fl .zAmountLabel{gap:8px}
 .fl .zAmountInput{max-width:none!important;width:100%;min-height:84px!important;border:2px solid var(--line)!important;border-radius:18px!important;background:var(--page-bg)!important;font-size:46px!important;cursor:text;transition:border-color .15s,box-shadow .15s}
 .fl .zAmountInput:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))!important}
 .fl .zAmountInput:focus{outline:none;border:2px solid var(--accent)!important;box-shadow:0 0 0 4px var(--tint)!important;background:var(--panel-bg)!important}
@@ -725,7 +727,7 @@
 
 /* ===== v17b: stavke na mobitelu ===== */
 @container (max-width:600px){
- .fl .zDraftTop .zDraftMid{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:10px 0 0;border-top:1px solid var(--line)}
+ .fl .zDraftTop .zDraftMid{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:8px;padding:10px 0 0;border-top:1px solid var(--line)}
  .fl .zDraftTop .zDraftPrice{width:auto;height:46px;padding:0 12px;border-radius:14px}
  .fl .zDraftTop .zDraftPrice input{font-size:16px}
  .fl .zDraftTop .zDraftX{color:var(--gray);font-weight:700}
@@ -736,7 +738,7 @@
  .fl .zDraftName input{min-height:46px;font-size:16px}
  .fl .zDraftTop .zDraftDel{width:40px;height:40px;background:var(--page-bg)}
  .fl .zDraftItem{padding:14px 14px 12px;gap:12px;border-radius:22px}
- .fl .zDraftPeople{padding-left:0!important}
+ .fl .zDraftPeople{padding-left:0}
  .fl .zDraftPeople .zPChip{height:40px}
 }
 @container (max-width:600px){
@@ -775,7 +777,7 @@
 /* Filteri povijesti se prelamaju umjesto da izlaze izvan ekrana */
 .fl .zHistFilters{flex-wrap:wrap;overflow:visible}
 /* Kreiraj grupu: naslov sekcije sudionika kao ostale sekcije */
-.fl .zPartLabel{display:block;background:none!important;padding:14px 4px 6px!important;margin:0!important;font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--gray);box-shadow:none!important}
+.fl .zPartLabel{display:block;background:none!important;padding:14px 4px 6px!important;margin:0;font-size:12px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--gray);box-shadow:none!important}
 
 /* ===== v23: mobitel — bez praznog pomicanja =====
    Prije: okvir (92px za donju navigaciju) + stranica (150px) = ~240px praznine, pa su se i kratke
@@ -784,7 +786,7 @@
  .fl main.page,.fl .page.wide:has(.zExpenseTop){padding-bottom:8px}
  .fl.dFrame:not(:has(.dTabs)) .dMain{padding-bottom:0}
  .fl.dFrame:not(:has(.dTabs)) main.page:not(:has(.flActions)){padding-bottom:calc(24px + env(safe-area-inset-bottom))}
- .fl .page:has(.flActions){padding-bottom:calc(112px + env(safe-area-inset-bottom))!important}
+ .fl .page:has(.flActions){padding-bottom:calc(112px + env(safe-area-inset-bottom))}
 }
 /* Razmak između salda i pretrage te između "Napusti grupu" i koda grupe */
 @media(max-width:1023px){.fl .zFilterBar{margin-top:14px}}
@@ -794,6 +796,233 @@
 .fl .zExpGrid .rpTitle .zTitleInput,.fl .rpTitle .zTitleInput{min-height:62px!important;font-size:20px!important;font-weight:800!important;padding:0 18px!important;border-radius:20px!important;border:2px solid transparent!important;transition:border-color .15s,box-shadow .15s}
 .fl .rpTitle .zTitleInput:focus{outline:none;border-color:var(--accent)!important;box-shadow:0 0 0 4px var(--tint)!important}
 .fl .rpTitle .zTitleInput::placeholder{font-weight:600!important}
-.fl .rpTitle .rpCategory{width:62px!important;height:62px!important;border-radius:20px!important}
+.fl .rpTitle .rpCategory{width:62px;height:62px;border-radius:20px}
 .fl .rpTitle .rpCategory svg{width:26px;height:26px}
-@media(max-width:560px){.fl .rpTitle .zTitleInput{font-size:18px!important;padding:0 14px!important}.fl .rpTitle .zTitleInput::placeholder{font-size:16px}}
+@media(max-width:560px){.fl .rpTitle .zTitleInput{font-size:18px!important;padding:0 14px}.fl .rpTitle .zTitleInput::placeholder{font-size:16px}}
+
+/* ===== v25: početna ===== */
+.fl .dHomeTop h1{margin:0}
+.fl .dMoreGroups{display:none}
+@media(max-width:1023px){
+ .fl .dGroups .dGroup:nth-child(n+4){display:none}
+ .fl .dMoreGroups{display:block;text-align:center;padding:10px;font-weight:800;color:var(--accent);text-decoration:none}
+}
+.fl .zEmptyGroups{display:grid;justify-items:center;text-align:center;gap:8px;padding:26px 20px 22px;border-radius:24px;background:var(--panel-bg)}
+.fl .zEmptyIc{width:60px;height:60px;border-radius:20px;display:grid;place-items:center;background:var(--tint);color:var(--accent);margin-bottom:4px}
+.fl .zEmptyGroups b{font-size:18px;font-weight:800}
+.fl .zEmptyGroups small{font-size:13.5px;color:var(--gray);line-height:1.45;max-width:380px}
+.fl .zEmptyBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:10px}
+.fl .zEmptyBtns a{display:inline-flex;align-items:center;justify-content:center;min-height:50px;border-radius:25px;text-decoration:none;font-weight:800}
+@media(max-width:420px){.fl .zEmptyBtns{grid-template-columns:1fr}}
+/* Ikone grupe (lucide umjesto emojija) */
+.fl .dTile svg,.fl .zTile svg,.fl .groupAvatar svg{display:block}
+
+/* ===== v25: zaglavlje grupe ===== */
+.fl .groupHeader.zGHead{display:flex!important;align-items:center;gap:12px;padding:4px 0 2px;margin:0 0 4px;background:none!important;border:0;box-shadow:none!important;color:var(--black)}
+.fl .zGBack{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--panel-bg);color:var(--black);box-shadow:var(--shadow-card);text-decoration:none}
+.fl .zGBack svg{display:block}
+.fl .zGIcon{width:52px;height:52px;flex:none;border-radius:17px;display:grid;place-items:center;overflow:hidden;background:var(--tint);color:var(--accent)}
+.fl .zGIcon img{width:100%;height:100%;object-fit:cover}
+.fl .zGTitle{min-width:0;display:grid;gap:2px}
+.fl .groupHeader.zGHead h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.15;text-align:left;color:var(--black);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl .zGTitle small{font-size:13px;color:var(--gray);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:1024px){
+ .fl .zGBack{display:none}
+ .fl .zGIcon{width:60px;height:60px;border-radius:19px}
+ .fl .groupHeader.zGHead h1{font-size:30px!important}
+ .fl .zGTitle small{font-size:14px}
+}
+/* Mobitel: u grupi ostaje donja navigacija, a trošak se dodaje na "+" */
+@media(max-width:1023px){
+ .fl .flActions{display:none}
+ .fl .page:has(.flActions){padding-bottom:8px!important}
+}
+/* Manji razmak između troškova: prije 12px (popis) + 8px (kartica) = 20px, sada 8px */
+.fl .list:has(>.zExp){row-gap:8px}
+.fl .list>.zExp+.zExp{margin-top:0}
+.fl .zIconGrid button{color:var(--gray)}
+.fl .zIconGrid button.on{color:var(--accent)}
+.fl .zTile svg{margin:auto}
+
+/* ===== v25: rezanje slike ===== */
+.fl .zCropOverlay{z-index:80;align-items:center;justify-content:center}
+.fl .zCrop{max-width:400px;width:calc(100% - 32px);margin:auto;border-radius:26px;padding:18px 18px 20px;display:grid;gap:14px;justify-items:center}
+.fl .zCrop .zSheetHead{width:100%}
+.fl .zCropBox{position:relative;overflow:hidden;border-radius:20px;background:#111;touch-action:none;cursor:grab;user-select:none}
+.fl .zCropBox:active{cursor:grabbing}
+.fl .zCropBox img{position:absolute;left:0;top:0;max-width:none;pointer-events:none;transform-origin:0 0}
+.fl .zCropMask{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgb(0 0 0/.55);outline:2px solid rgb(255 255 255/.85);pointer-events:none}
+.fl .zCropZoom{display:flex;align-items:center;gap:10px;width:100%;color:var(--gray)}
+.fl .zCropZoom input{flex:1;accent-color:var(--accent)}
+.fl .zCropBtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.fl .zCropBtns button{min-height:48px;border-radius:24px;font-weight:800}
+/* ===== v25: lozinka u postavkama ===== */
+.fl .zPwCard{display:grid;gap:14px}
+.fl .zSetRowHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.fl .zSetRowHead .grow{flex:1 1 200px;min-width:0;display:grid;gap:3px}
+.fl .zSetRowHead b{font-size:17px;font-weight:800}
+.fl .zPwIc{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--tint);color:var(--accent);flex:none}
+.fl .zSetRowHead .zBtnG{width:auto;min-height:44px;padding:0 18px;border-radius:22px}
+.fl .zPwForm{display:grid;gap:10px}
+.fl .zOkText{color:var(--success);font-weight:700;margin:0}
+.fl .groupHeader.zGHead>*{margin:0}
+.fl .groupHeader.zGHead .zGTitle{flex:1 1 auto;justify-items:start;text-align:left}
+.fl .groupHeader.zGHead{padding-left:0;padding-right:0;justify-content:flex-start}
+.fl .zCropOverlay{z-index:200!important}
+.fl .zCropZoom input[type=range]{border:0!important;background:none!important;box-shadow:none!important;min-height:0!important;height:28px;padding:0!important;outline:none}
+/* Grupa sada ima donju navigaciju: okvir mora ostaviti prostor za nju (prije 0, jer je grupa imala vlastitu traku) */
+@media(max-width:1023px){.fl.dFrame:has(.dTabs) .dMain:has(.flActions){padding-bottom:calc(92px + env(safe-area-inset-bottom))}}
+
+/* ===== v26 ===== */
+/* Dugovanja na mobitelu: razmak između kartica stupaca */
+@media(max-width:1023px){.fl .zCols{display:grid;gap:14px}}
+/* Postavke: naslov iznad padajućeg izbornika (kao Tema) */
+.fl .zSettingsList .settingsField.zStackField{display:grid;justify-content:stretch;align-items:start;gap:10px}
+.fl .zSettingsList .settingsField.zStackField .zRich{width:100%;flex:none}
+/* Profilna slika: jedan gumb s izbornikom */
+.fl .zPhotoMenu{position:relative;width:100%}
+.fl .zPhotoBtn{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.fl .zPhotoChev{margin-left:2px;transition:transform .2s}
+.fl .zPhotoBtn[aria-expanded=true] .zPhotoChev{transform:rotate(180deg)}
+.fl .zMenuList{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);display:grid;padding:6px;border-radius:18px;background:var(--panel-bg);border:1px solid var(--line);box-shadow:0 18px 40px rgb(20 16 40/.18)}
+.fl .zMenuList button{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--black);font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.fl .zMenuList button:hover,.fl .zMenuList button:focus-visible{background:var(--page-bg);outline:none}
+.fl .zMenuList button svg{color:var(--accent);flex:none}
+.fl .zMenuList button.danger,.fl .zMenuList button.danger svg{color:var(--debt)}
+/* Grupa: razmak između pretrage i prvog dana */
+.fl .zFilterBar+*,.fl .zFilterBar~.zFilterPanel+*{margin-top:0}
+.fl .zDayHead{margin-top:20px}
+.fl .zFilterBar~.zDayHead:first-of-type,.fl .list>.zDayHead:first-child{margin-top:18px}
+/* Desktop početna: prazno stanje preko cijele širine i centrirano */
+.fl .dGroups:has(>.zEmptyGroups){display:block}
+.fl .zEmptyGroups{margin:0 auto;max-width:560px}
+
+/* ===== Vodič kroz aplikaciju ===== */
+.fl .zTour{position:fixed;inset:0;z-index:400;pointer-events:none}
+.fl .zTourBlock{position:fixed;inset:0;pointer-events:auto}
+.fl .zTourHole{position:fixed;border-radius:18px;box-shadow:0 0 0 9999px rgb(8 10 18/.66);outline:2px solid rgb(255 255 255/.9);outline-offset:0;transition:top .28s ease,left .28s ease,width .28s ease,height .28s ease;pointer-events:none}
+.fl .zTourCard{position:fixed;pointer-events:auto;display:grid;gap:6px;padding:16px 16px 14px;border-radius:20px;background:var(--panel-bg);color:var(--black);box-shadow:0 22px 50px rgb(0 0 0/.35);transition:top .28s ease,left .28s ease;animation:zTourIn .22s ease}
+@keyframes zTourIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.fl .zTourArrow{position:absolute;width:16px;height:16px;background:var(--panel-bg);transform:translateX(-50%) rotate(45deg);border-radius:3px}
+.fl .zTourCard.below .zTourArrow{top:-7px}
+.fl .zTourCard.above .zTourArrow{bottom:-7px}
+.fl .zTourCount{font-size:11.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--accent)}
+.fl .zTourCard b{font-size:18px;font-weight:800;line-height:1.2}
+.fl .zTourCard p{margin:0;font-size:14.5px;line-height:1.45;color:var(--gray)}
+.fl .zTourDots{display:flex;gap:5px;margin-top:6px}
+.fl .zTourDots span{width:6px;height:6px;border-radius:3px;background:var(--line);transition:width .2s}
+.fl .zTourDots span.on{width:18px;background:var(--accent)}
+.fl .zTourBtns{display:flex;align-items:center;gap:8px;margin-top:6px}
+.fl .zTourBtns .grow{flex:1}
+.fl .zTourBtns button{min-height:42px;border:0;border-radius:21px;font:inherit;font-weight:800;cursor:pointer;padding:0 16px}
+.fl .zTourSkip{background:none;color:var(--gray);padding:0 6px!important}
+.fl .zTourBack{background:var(--page-bg);color:var(--black)}
+.fl .zTourNext{background:var(--accent);color:var(--on-accent);min-width:92px}
+.fl .zTourBtns button:focus-visible{outline:3px solid var(--tint);outline-offset:2px}
+/* Glatki vodič: otvaranje, pretapanje teksta među koracima, zatvaranje */
+.fl .zTour{animation:zTourFade .22s ease;transition:opacity .18s ease}
+.fl .zTour.out{opacity:0}
+@keyframes zTourFade{from{opacity:0}to{opacity:1}}
+.fl .zTourStep{display:grid;gap:6px;animation:zTourStepIn .24s ease}
+@keyframes zTourStepIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.fl .zTourHole{transition:top .28s cubic-bezier(.25,.1,.25,1),left .28s cubic-bezier(.25,.1,.25,1),width .28s cubic-bezier(.25,.1,.25,1),height .28s cubic-bezier(.25,.1,.25,1)}
+.fl .zTourCard{transition:top .28s cubic-bezier(.25,.1,.25,1),left .28s cubic-bezier(.25,.1,.25,1)}
+@media(prefers-reduced-motion:reduce){.fl .zTour,.fl .zTourStep,.fl .zTourHole,.fl .zTourCard{transition:none;animation:none}}
+.fl .zTourCard p{white-space:pre-line}
+
+/* ===== v27: Statistika ===== */
+.fl .zStatBtn{position:absolute;top:14px;right:14px;z-index:1;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:999px;background:#ffffff26;color:#fff;font-size:13px;font-weight:700;text-decoration:none;backdrop-filter:blur(2px);transition:background .15s}
+.fl .zStatBtn:hover{background:#ffffff40}.fl .zStatBtn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.fl .zStatBtn svg{display:block;flex:none}
+.fl .dHero,.fl .facetBalance{position:relative}
+.fl .facetBalance>span{padding-right:118px}
+.fl .dHero>div:first-child{padding-right:112px}
+@media(min-width:1024px){.fl .zStatBtn{top:18px;right:20px}.fl .dHero>div:first-child{padding-right:130px}}
+.fl .zStats{display:grid;gap:16px;align-content:start}
+.fl .zSHead{display:flex;align-items:center;gap:12px}
+.fl .zSBack{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--panel-bg);color:var(--black);box-shadow:var(--shadow-card);text-decoration:none}
+.fl .zSBack svg{display:block}
+.fl .zSHead .zGIcon{width:48px;height:48px;border-radius:16px}
+.fl .zSHead h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.15;color:var(--black)}
+.fl .zStatTabs{margin:0}
+.fl .zStatTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fl .zStatTiles>div{background:var(--panel-bg);border-radius:20px;padding:14px 16px;display:grid;gap:4px;box-shadow:var(--shadow-card);min-width:0}
+.fl .zStatTiles small{font-size:13px;color:var(--gray);font-weight:600}
+.fl .zStatTiles b{font-size:20px;font-weight:800;color:var(--black);letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fl .zStatTiles>div.hero{grid-column:1/-1;background:var(--hero);padding:18px 20px}
+.fl .zStatTiles>div.hero small{color:#ffffffe0}.fl .zStatTiles>div.hero b{color:#fff;font-size:34px}
+.fl .zStatGrid{display:grid;gap:14px}
+.fl .zStatCard{background:var(--panel-bg);border-radius:22px;padding:18px;box-shadow:var(--shadow-card);display:grid;gap:14px;align-content:start;min-width:0}
+.fl .zStatCard h2{margin:0;font-size:16px;font-weight:800;color:var(--black)}
+.fl .zStatEmpty,.fl .zStatHint{margin:0;color:var(--gray);font-size:14px;line-height:1.45}
+.fl .zStatEmpty{background:var(--panel-bg);border-radius:20px;padding:22px;text-align:center}
+.fl .zBars,.fl .zPU,.fl .zTop5{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.fl .zBars li{display:flex;align-items:center;gap:12px;min-width:0}
+.fl .zBarIc{width:38px;height:38px;flex:none;border-radius:12px;display:grid;place-items:center;background:var(--tint);color:var(--accent)}
+.fl .zBarIc svg{display:block;width:19px;height:19px}
+.fl .zBarIc{overflow:hidden}
+.fl .zBarIc img{display:block;width:100%;height:100%;object-fit:cover}
+.fl .zBarBody{flex:1;min-width:0;display:grid;gap:6px}
+.fl .zBarTop{display:flex;justify-content:space-between;gap:10px;font-size:14px;min-width:0}
+.fl .zBarTop b{font-weight:700;color:var(--black);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl .zBarTop b em{font-style:normal;color:var(--gray);font-weight:600}
+.fl .zBarTop>span{font-weight:700;color:var(--black);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fl .zBarTop>span small{color:var(--gray);font-weight:600}
+.fl .zBarTop>span.pos{color:var(--success,var(--accent))}.fl .zBarTop>span.neg{color:var(--debt)}
+.fl .zBarTrack{height:8px;border-radius:4px;background:var(--tint);overflow:hidden;flex:1}
+.fl .zBarTrack i{display:block;height:100%;border-radius:4px;background:var(--accent)}
+.fl .zBarTrack i.b{background:color-mix(in srgb,var(--accent) 42%,var(--panel-bg))}
+.fl .zPU li{display:grid;gap:6px}
+.fl .zPUrow{display:flex;align-items:center;gap:10px}
+.fl .zPUrow small{min-width:84px;text-align:right;font-size:12px;color:var(--gray);font-weight:600;font-variant-numeric:tabular-nums}
+.fl .zLegend{display:flex;gap:16px;font-size:13px;color:var(--gray);font-weight:600;margin-top:-4px}
+.fl .zLegend span{display:inline-flex;align-items:center;gap:6px}
+.fl .zLegend i{width:12px;height:12px;border-radius:4px;background:var(--accent)}
+.fl .zLegend i.b{background:color-mix(in srgb,var(--accent) 42%,var(--panel-bg))}
+.fl .zCols6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;height:180px}
+.fl .zCol{display:grid;grid-template-rows:auto 1fr auto;gap:6px;height:100%;text-align:center;min-width:0}
+.fl .zColVal{font-size:11px;font-weight:700;color:var(--gray);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:14px}
+.fl .zColTrack{display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
+.fl .zColTrack i{display:block;width:min(36px,80%);border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--accent) 42%,var(--panel-bg))}
+.fl .zCol.now .zColTrack i{background:var(--accent)}.fl .zCol.now .zColVal,.fl .zCol.now small{color:var(--black)}
+.fl .zCol small{font-size:12px;color:var(--gray);font-weight:600;text-transform:capitalize}
+.fl .zTop5 a{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--black);min-width:0}
+.fl .zTop5 .grow{flex:1;min-width:0;display:grid;gap:2px}
+.fl .zTop5 b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fl .zTop5 small{font-size:12px;color:var(--gray)}
+.fl .zTop5 strong{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(min-width:720px){.fl .zStatTiles{grid-template-columns:repeat(4,minmax(0,1fr))}.fl .zStatTiles>div.hero{grid-column:auto}.fl .zStatTiles>div.hero b{font-size:24px}.fl .zStatTiles:has(>div:nth-child(3):last-child){grid-template-columns:2fr 1fr 1fr}}
+@media(min-width:1024px){.fl .zStatGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.fl .zStatCard.zWide{grid-column:1/-1}.fl .zSHead h1{font-size:30px}}
+.fl .zPU .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.fl .zStatTiles:has(>div:nth-child(4):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+.fl .zStatTiles:has(>div:nth-child(4):last-child)>div:not(.hero){padding:12px 12px}
+.fl .zStatTiles:has(>div:nth-child(4):last-child)>div:not(.hero) b{font-size:17px}
+.fl .zStatTiles:has(>div:nth-child(3):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:720px){.fl .zStatTiles:has(>div:nth-child(4):last-child){grid-template-columns:1.4fr 1fr 1fr 1fr}.fl .zStatTiles:has(>div:nth-child(3):last-child){grid-template-columns:1.4fr 1fr 1fr}.fl .zStatTiles:has(>div:nth-child(4):last-child)>div:not(.hero){padding:14px 16px}}
+.fl .zStatTiles>div{align-content:space-between}
+
+.fl .page.zSettings{grid-template-columns:minmax(0,1fr)}
+.fl .zSettingsList .zRich{min-width:0}.fl .zSettingsList .themeModes{grid-template-columns:repeat(3,minmax(0,1fr))}.fl .zSettingsList .themeModes button{min-width:0;padding-inline:6px}
+/* "Tko ste vi?": zauzeta imena i dodavanje novog imena (isto kao Expo). */
+.participantChoiceButton{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.participantChoiceButton:disabled{opacity:.5}
+.participantTaken{font-size:12px;font-weight:600;color:var(--muted)}
+.whoAddToggle{margin-top:4px}
+.whoAddName{display:grid;gap:10px;margin-top:8px}
+
+/* Brzo dodavanje ("+"): glatko otvaranje i zatvaranje */
+.fl .zQuickOverlay{animation:zQFade .24s ease;transition:opacity .22s ease}
+.fl .zQuickOverlay .zQuick{animation:zQUp .34s cubic-bezier(.2,.8,.2,1);transition:transform .22s cubic-bezier(.4,0,1,1)}
+.fl .zQuickOverlay.out{opacity:0;pointer-events:none}
+.fl .zQuickOverlay.out .zQuick{transform:translateY(40%)}
+@keyframes zQFade{from{opacity:0}to{opacity:1}}
+@keyframes zQUp{from{transform:translateY(100%)}to{transform:none}}
+@media(min-width:1024px){
+ .fl .zQuickOverlay .zQuick{animation:zQPop .26s cubic-bezier(.2,.8,.2,1)}
+ .fl .zQuickOverlay.out .zQuick{transform:scale(.96)}
+ @keyframes zQPop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){.fl .zQuickOverlay,.fl .zQuickOverlay .zQuick{animation:none;transition:none}}
+
+/* Tipkovnica otvorena na mobitelu: donja traka se skriva da ne prekrije polje za unos */
+.zKbOpen .dTabs{display:none}

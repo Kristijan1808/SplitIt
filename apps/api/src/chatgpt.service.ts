@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 
-import { BillResponse, validateScannedBill, type ParsedBillItem } from "./services/bill-scan.js";
+import { BillResponseWithMerchant, cleanMerchant, validateScannedBill, type ParsedBillItem } from "./services/bill-scan.js";
 export type { ParsedBillItem } from "./services/bill-scan.js";
 
 const SUPPORTED_IMAGE_TYPES = new Set([
@@ -37,7 +37,7 @@ export class ChatGptService {
     image: Buffer,
     mimeType: string,
     attempt = 1
-  ): Promise<ParsedBillItem[]> => {
+  ): Promise<ParsedBillItem[] & { merchant?: string | null }> => {
     if (!image.length) {
       throw new Error("The uploaded image is empty");
     }
@@ -81,7 +81,8 @@ export class ChatGptService {
                 "Instead, transliterate the name into Latin characters or, when appropriate and reliably identifiable, translate it into English.",
                 "If the item name is in a language other than English and its English meaning can be reliably determined, return the English name.",
                 "For Japanese, Chinese, Korean, and other non-Latin receipts, prefer a natural English product name when it can be determined reliably.",
-                "Never return an item name containing non-Latin characters."
+                "Never return an item name containing non-Latin characters.",
+                "Also return merchantName: the store or restaurant name as printed at the top of the receipt (for example \"Pan-pek\" or \"Konzum\"), in Latin script, short, without legal form (d.o.o., j.d.o.o.), OIB, address or receipt number. Use null if it is not clearly readable."
               ].join(" ")
             },
             {
@@ -93,7 +94,7 @@ export class ChatGptService {
         }
       ],
       text: {
-        format: zodTextFormat(BillResponse, "bill_items")
+        format: zodTextFormat(BillResponseWithMerchant, "bill_items")
       }
     });
 
@@ -101,7 +102,9 @@ export class ChatGptService {
       throw new Error("ChatGPT did not return bill items");
     }
 
-    return validateScannedBill(response.output_parsed);
+    const items = validateScannedBill(response.output_parsed);
+    // Naziv trgovine putuje uz stavke (za naslov računa); stari klijenti ga ignoriraju.
+    return Object.assign(items, { merchant: cleanMerchant(response.output_parsed.merchantName) });
   };
 }
 

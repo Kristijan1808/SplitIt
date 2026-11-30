@@ -1,6 +1,7 @@
 import {BillReveal} from "../components/BillReveal";
 import {GroupAdminTools,groupSettingsCopy} from "../components/GroupAdminTools";
 import {avInner} from "../components/PersonAv";
+import {GroupIcon} from "../components/GroupIcon";
 import {pendingBills,snapshotForEditor,syncBills} from "../offlineBills";
 import {CategoryIcon,inferCategory} from "../components/ExpenseCategory";
 import "../styles/receiptParity.css";
@@ -27,6 +28,7 @@ import type {
 import { getWhoAmI, saveWhoAmI, saveGroupToLocalStorage, clearWhoAmI, removeSavedGroup } from "../storage";
 import { ConfirmationModal } from "../components/ConfirmationModal";
 import { showToast } from "../notifications";
+import { StatsButton } from "../components/StatsButton";
 
 type DraftBill = {
   requireResponses?: boolean;
@@ -78,6 +80,8 @@ export const GroupPage = () => {
   const [group, setGroup] = useState<Group | null>(null);
   const [personName, setPersonName] = useState("");
   const [showWhoAreYou, setShowWhoAreYou] = useState(false);
+  const [addingName, setAddingName] = useState(false);
+  const [newName, setNewName] = useState("");
   const [activeTab, setActiveTab] = useState<"expenses" | "debts" | "people" | "history">(() => (new URLSearchParams(window.location.search).get("tab") === "debts" ? "debts" : "expenses"));
   const [expenseSearch, setExpenseSearch] = useState("");
   const [expenseMonth, setExpenseMonth] = useState("");
@@ -288,7 +292,22 @@ export const GroupPage = () => {
     }catch(e){setActionError(e instanceof Error?e.message:String(e))}finally{setSaving(false)}
   };
 
+  /** "Nema me na popisu": novo ime u grupi, povezano s ovim uređajem (isto kao u Expo aplikaciji). */
+  const addMyself = async () => {
+    const name = newName.trim();
+    if (saving || !name) return;
+    setSaving(true); setActionError("");
+    try {
+      const { personId } = await api.createIdentity(slug, name);
+      saveWhoAmI(slug, personId, name);
+      await refreshSnapshot();
+      setSearchParams((current) => { const next = new URLSearchParams(current); next.delete("chooseParticipant"); return next; });
+      setShowWhoAreYou(false); setAddingName(false); setNewName("");
+    } catch (e) { setActionError(e instanceof Error ? e.message : String(e)); } finally { setSaving(false); }
+  };
+
   const currentParticipantId = getWhoAmI(slug)?.participantId ?? null;
+  const nameTaken = Boolean(newName.trim()) && Boolean(group?.people.some((person) => person.name.trim().toLocaleLowerCase() === newName.trim().toLocaleLowerCase()));
   const currentParticipant = group?.people.find(
     (person) => person.id === currentParticipantId,
   );
@@ -703,39 +722,12 @@ export const GroupPage = () => {
 
       
 
-      <Link className="backLink" to="/">
-        <ArrowLeft size={18} /> {t("home")}
-      </Link>
-
-      <section className="groupHeader">
-        <div>
-          <p className="eyebrow">
-            {t("code")}: {group.code}
-          </p>
-          <div className="groupTitleRow">
-            <span className="groupAvatar" aria-hidden="true">{workflow.avatar?.startsWith("data:image/") ? <img src={workflow.avatar} alt="" /> : (workflow.avatar || "👥")}</span>
-            <div>
-              <h1>{group.name}</h1>
-              <p>{group.currency || "EUR"}</p>
-            </div>
-          </div>
-
-          <div className="groupMetaRow">
-            <p className="muted">{group.locked ? t("groupLocked") : ""}</p>
-            <button
-              type="button"
-              className="participantsToggle"
-              onClick={() => setActiveTab("people")}
-            >
-              <Users size={16} />
-              <span>{t("participantsLabel")} ({group.people.length})</span>
-              {currentParticipant && (
-                <span className="">
-                  {t("youAre")}: {currentParticipant.name}
-                </span>
-              )}
-            </button>
-          </div>
+      <section className="groupHeader zGHead">
+        <Link className="zGBack" to="/my-groups" aria-label={t("backToGroups")}><ArrowLeft size={20} aria-hidden="true" /></Link>
+        <span className={"zGIcon t" + (group.name.charCodeAt(0) % 4)} aria-hidden="true"><GroupIcon avatar={workflow.avatar} name={group.name} size={24} /></span>
+        <div className="zGTitle">
+          <h1>{group.name}</h1>
+          <small>{group.people.length} {group.people.length === 1 ? t("memberOne") : t("memberMany")} · {group.currency || "EUR"}{group.locked ? " · " + t("groupLocked") : ""}</small>
         </div>
       </section>
 
@@ -763,18 +755,36 @@ export const GroupPage = () => {
               {t("selectYourParticipant")}
             </p>
             <div className="list">
-              {group.people.map((person) => (
-                <button
-                  key={person.id}
-                  type="button"
-                  className="secondaryButton participantChoiceButton"
-                  disabled={saving || !!workflow.people.find((member) => member.id === person.id && (member.inactive || (member.claimed && !member.mine)))}
-                  onClick={() => void chooseParticipant(person.id)}
-                >
-                  {person.name}
-                </button>
-              ))}
+              {group.people.map((person) => {
+                const member = workflow.people.find((entry) => entry.id === person.id);
+                if (member?.inactive) return null;
+                const taken = Boolean(member?.claimed && !member.mine);
+                return (
+                  <button
+                    key={person.id}
+                    type="button"
+                    className="secondaryButton participantChoiceButton"
+                    disabled={saving || taken}
+                    onClick={() => void chooseParticipant(person.id)}
+                  >
+                    <span>{person.name}</span>
+                    {taken && <small className="participantTaken">{t("nameTakenDevice")}</small>}
+                  </button>
+                );
+              })}
             </div>
+            {!group.locked && !workflow.archived && (addingName ? (
+              <form className="whoAddName" onSubmit={(event) => { event.preventDefault(); void addMyself(); }}>
+                <label className="zField"><span>{t("yourName")}</span>
+                  <input autoFocus value={newName} maxLength={60} onChange={(event) => setNewName(event.target.value)} aria-invalid={nameTaken} />
+                </label>
+                {nameTaken && <p className="validationMessage">{t("nameExists")}</p>}
+                <button type="submit" className="primaryButton" disabled={saving || !newName.trim() || nameTaken}>{t("addMeContinue")}</button>
+              </form>
+            ) : (
+              <button type="button" className="zTextBtn whoAddToggle" onClick={() => setAddingName(true)}><Plus size={18} aria-hidden="true" /> {t("notOnList")}</button>
+            ))}
+            {actionError && <p className="validationMessage">{actionError}</p>}
           </section>
         </div>,
         document.body,
@@ -1018,6 +1028,7 @@ export const GroupPage = () => {
                 </div>
               </div>
               <div className={"facetBalance"+(currentBalance && currentBalance.balance < 0 ? " negative" : "")}>
+                <StatsButton to={`/g/${encodeURIComponent(group.slug)}/stats`} />
                 <span>{currentParticipant ? `${t("myBalance")} · ${currentParticipant.name}` : t("selectYourParticipant")}</span>
                 <strong>{currentBalance ? `${currentBalance.balance > 0 ? "+" : ""}${currentBalance.balance.toFixed(2).replace(".", ",")} ${(group.currency || "EUR") === "EUR" ? "€" : group.currency}` : "—"}</strong>
                 {currentBalance && Math.abs(currentBalance.balance) >= 0.005 && <button type="button" className="textButton" onClick={() => setActiveTab("debts")}>{(settlementData?.settlements ?? []).filter((x) => x.to === currentBalance.id || x.from === currentBalance.id).length} {t("groupTabDebts")}</button>}

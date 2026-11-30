@@ -2,7 +2,8 @@ import {type ReactNode,useEffect,useRef,useState} from "react";
 import {ImagePlus,Lock,KeyRound,UserCheck,Archive,Settings2} from "lucide-react";
 import {ConfirmationModal} from "./ConfirmationModal";
 import {avInner} from "./PersonAv";
-import {fileToAvatarDataUrl} from "../imageUpload";
+import {GROUP_ICONS} from "./GroupIcon";
+import {ImageCropper} from "./ImageCropper";
 import {api} from "../api";
 import {useLanguage} from "../i18n";
 import type {Group,Workflow} from "../types";
@@ -14,7 +15,6 @@ const copy:Record<Lang,Record<string,string>>={
  de:{currency:"Gruppenwährung",currencyHint:"Vor der ersten Rechnung oder Zahlung einstellbar.",icon:"Gruppensymbol",release:"Namen freigeben",makeAdmin:"Zum Admin machen",removeAdmin:"Admin entfernen",unarchive:"Gruppe aktivieren",archive:"Gruppe archivieren",newPass:"Neues Einladungspasswort",rotate:"Code und Passwort ersetzen",rotateAsk:"Der alte Code wird ungültig. Fortfahren?",general:"Allgemein",access:"Zugang & Einladung",members:"Mitglieder mit Konto",archiveHead:"Archiv",lockHint:"Eine gesperrte Gruppe nimmt keine neuen Rechnungen an.",archiveHint:"Archivierte Gruppen verschwinden aus der Liste. Alles bleibt gespeichert.",membersHint:"Gib einen Namen frei, wenn jemand das Gerät gewechselt hat.",upload:"Bild hochladen",removeImg:"Bild entfernen",confirm:"Bestätigen",cancel:"Abbrechen",undo:"Kann später rückgängig gemacht werden.",passHint:"Mindestens 8 Zeichen.",owner:"Inhaber",admin:"Admin",member:"Mitglied"},
  ja:{currency:"グループ通貨",currencyHint:"最初の請求または支払いの前に設定します。",icon:"グループアイコン",release:"名前を解放",makeAdmin:"管理者にする",removeAdmin:"管理者権限を外す",unarchive:"アーカイブを解除",archive:"アーカイブする",newPass:"新しい招待パスワード",rotate:"コードとパスワードを更新",rotateAsk:"古いコードは無効になります。続けますか？",general:"一般",access:"アクセスと招待",members:"アカウントのあるメンバー",archiveHead:"アーカイブ",lockHint:"ロック中は新しい請求を受け付けません。",archiveHint:"アーカイブしても履歴は残ります。",membersHint:"端末を変えたメンバーの名前を解放できます。",upload:"画像をアップロード",removeImg:"画像を削除",confirm:"確認",cancel:"キャンセル",undo:"後で元に戻せます。",passHint:"8文字以上。",owner:"オーナー",admin:"管理者",member:"メンバー"}
 };
-const ICONS=["👥","🏠","🍽️","✈️","🎉","🏖️","🚗","💼"];
 
 /** Postavke grupe: kartice Općenito · Pristup · Članovi · Arhiva (isti stil kao glavne Postavke). */
 export function GroupAdminTools({group,workflow,refresh,nameForm,lockRow}:{group:Group;workflow:Workflow;refresh:()=>Promise<void>;nameForm?:ReactNode;lockRow?:ReactNode}){
@@ -22,6 +22,7 @@ export function GroupAdminTools({group,workflow,refresh,nameForm,lockRow}:{group
  const [options,setOptions]=useState<{code:string;name:string}[]>([]),[password,setPassword]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
  // Popis valuta dolazi s vanjskog servisa; ako nije dostupan, ostaje trenutačna valuta (bez poruke o grešci).
  useEffect(()=>{let active=true;api.currencies().then(r=>{if(active)setOptions(r)}).catch(()=>{});return()=>{active=false}},[]);
+ const [cropFile,setCropFile]=useState<File|null>(null);
  const [ask,setAsk]=useState<{action:()=>Promise<unknown>;text:string}|null>(null);
  async function exec(action:()=>Promise<unknown>){setBusy(true);setError("");try{await action();await refresh()}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
  async function run(action:()=>Promise<unknown>,confirm?:string){if(busy)return;if(confirm){setAsk({action,text:confirm});return}await exec(action)}
@@ -46,9 +47,10 @@ export function GroupAdminTools({group,workflow,refresh,nameForm,lockRow}:{group
     <b>{c.icon}</b>
     <div className="zIconGrid" role="radiogroup" aria-label={c.icon}>
      {hasImage&&<span className="zIconImg on"><img src={workflow.avatar!} alt=""/></span>}
-     {ICONS.map(avatar=><button key={avatar} type="button" role="radio" aria-checked={avatar===workflow.avatar} className={avatar===workflow.avatar?"on":""} disabled={busy} onClick={()=>void run(()=>api.settings(slug,{avatar}))}>{avatar}</button>)}
+     {GROUP_ICONS.map(({value:avatar,Icon,label})=><button key={avatar} type="button" role="radio" title={label} aria-label={label} aria-checked={avatar===workflow.avatar} className={avatar===workflow.avatar?"on":""} disabled={busy} onClick={()=>void run(()=>api.settings(slug,{avatar}))}><Icon size={22} aria-hidden="true"/></button>)}
     </div>
-    <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void run(async()=>api.settings(slug,{avatar:await fileToAvatarDataUrl(file)}))}}/>
+    <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)setCropFile(file)}}/>
+    {cropFile&&<ImageCropper file={cropFile} language={language} onCancel={()=>setCropFile(null)} onDone={avatar=>{setCropFile(null);void run(()=>api.settings(slug,{avatar}))}}/>}
     <div className="zGSetBtns">
      <button type="button" className="zPill" disabled={busy} onClick={()=>fileRef.current?.click()}><ImagePlus size={16}/>&nbsp;{c.upload}</button>
      {hasImage&&<button type="button" className="zPill zPillGhost" disabled={busy} onClick={()=>void run(()=>api.settings(slug,{avatar:"👥"}))}>{c.removeImg}</button>}

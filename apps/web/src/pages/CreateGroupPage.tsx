@@ -158,7 +158,8 @@ export function CreateGroupPage() {
                 {people.map((person, index) => (
                   <div className="inlineInput" key={index}>
                     <input
-                      placeholder={`${t("participant")} ${index + 1}`}
+                      placeholder={t("participantNamePlaceholder")}
+                      aria-label={`${t("participant")} ${index + 1}`}
                       value={person}
                       maxLength={60}
                       aria-invalid={Boolean(fieldErrors[`person-${index}`])}

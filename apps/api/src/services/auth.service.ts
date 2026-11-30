@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { Prisma } from "@prisma/client";
 import {
   createToken,
+  signToken,
   getUserFromRequest,
   normalizeUsername,
   prisma
@@ -82,7 +83,7 @@ export class AuthService {
         });
 
       res.status(201).json({
-        token: createToken(user),
+        token: await createToken(user),
         user
       });
     } catch (error) {
@@ -134,7 +135,7 @@ export class AuthService {
       }
 
       res.json({
-        token: createToken({
+        token: await createToken({
           id: user.id,
           username: user.username
         }),
@@ -191,7 +192,7 @@ export class AuthService {
       });
 
       if (user) {
-        return res.json({ token: createToken(user), user });
+        return res.json({ token: await createToken(user), user });
       }
 
       const username = normalizeUsername(payload.email);
@@ -229,7 +230,7 @@ export class AuthService {
           });
           if (racedUser) {
             return res.json({
-              token: createToken(racedUser),
+              token: await createToken(racedUser),
               user: racedUser
             });
           }
@@ -240,7 +241,7 @@ export class AuthService {
         throw error;
       }
 
-      return res.json({ token: createToken(newUser), user: newUser });
+      return res.json({ token: await createToken(newUser), user: newUser });
     } catch (error) {
       next(error);
     }
@@ -260,10 +261,12 @@ export class AuthService {
 
     const stored = await prisma.user.findUnique({
       where: { id: user.id },
-      select: { id: true, username: true, avatarImage: true }
+      select: { id: true, username: true, avatarImage: true, googleSubject: true }
     });
-
-    return res.json({ user: stored ?? user });
+    if (!stored) return res.json({ user });
+    const { googleSubject, ...rest } = stored;
+    // googleAccount: račun napravljen preko Googlea može postaviti lozinku bez stare.
+    return res.json({ user: { ...rest, googleAccount: Boolean(googleSubject) } });
   };
 
   setAvatar = async (
@@ -294,6 +297,35 @@ export class AuthService {
       data: { avatarImage: parsed.data.image }
     });
 
+    return res.json({ ok: true });
+  };
+
+  /** Promjena lozinke. Traži trenutačnu lozinku; račun napravljen preko Googlea je može postaviti i bez nje. */
+  changePassword = async (
+    req: Request,
+    res: Response
+  ) => {
+    const auth = getUserFromRequest(req);
+    if (!auth) return res.status(401).json({ error: "Not logged in" });
+    const parsed = z.object({
+      currentPassword: z.string().max(80).optional().default(""),
+      newPassword: z.string().min(8, "Nova lozinka mora imati najmanje 8 znakova.").max(80),
+      repeatPassword: z.string().max(80),
+    }).strict().safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Neispravni podaci." });
+    const body = parsed.data;
+    if (body.newPassword !== body.repeatPassword) return res.status(400).json({ error: "Passwords do not match" });
+    const user = await prisma.user.findUnique({ where: { id: auth.id }, select: { id: true, passwordHash: true, googleSubject: true } });
+    if (!user) return res.status(401).json({ error: "Račun više ne postoji." });
+    const googleOnly = Boolean(user.googleSubject) && !body.currentPassword;
+    if (!googleOnly && !(await bcrypt.compare(body.currentPassword, user.passwordHash)))
+      return res.status(400).json({ error: "Trenutačna lozinka nije točna." });
+    if (!googleOnly && body.currentPassword === body.newPassword)
+      return res.status(400).json({ error: "Nova lozinka mora biti drukčija od trenutačne." });
+    const passwordHash = await bcrypt.hash(body.newPassword, 12);
+    await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+    // Ovaj uređaj ostaje prijavljen s novim tokenom; ostali uređaji ispadnu pri sljedećoj obnovi prijave.
+    res.setHeader("X-SplitIt-Token", signToken(auth, passwordHash));
     return res.json({ ok: true });
   };
 

@@ -13,7 +13,8 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
-  const redirect = params.get("redirect") || "/";
+  // Nakon prijave postavke (vidi se račun), osim kad je prijava došla s određene stranice.
+  const redirect = params.get("redirect") || "/settings";
   const { t } = useLanguage();
 
   const [mode, setMode] = useState<"login" | "register">(params.get("mode") === "register" ? "register" : "login");
@@ -119,7 +120,7 @@ export function LoginPage() {
           <label className="zField">
             <b>{mode === "register" ? t("usernameLabel") : t("usernameOrEmail")}</b>
             <input
-              placeholder={t("usernamePlaceholder")}
+              placeholder={mode === "register" ? t("registerNamePlaceholder") : t("loginNamePlaceholder")}
               value={username}
               onChange={(event) => {
                 setUsername(event.target.value);

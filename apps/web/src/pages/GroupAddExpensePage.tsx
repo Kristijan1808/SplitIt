@@ -1,5 +1,6 @@
 import {queueBill,snapshotForEditor,syncBills} from "../offlineBills";
 import {avInner} from "../components/PersonAv";
+import {takePendingScan} from "../pendingScan";
 import {CategoryIcon,inferCategory,labels,type Category} from "../components/ExpenseCategory";
 import {getWhoAmI,saveWhoAmI} from "../storage";
 import "../styles/receiptParity.css";
@@ -409,6 +410,9 @@ export const GroupAddExpensePage = () => {
         }))
       );
       setEntryMode("items");setScanPreview(true);
+      // Naslov iz skena (npr. "Pan-Pek"), samo ako ga korisnik još nije upisao.
+      const merchant = result.merchant?.trim();
+      if (merchant) setNote((current) => (current.trim() ? current : merchant));
     } catch (error) {
       setActionError(
         error instanceof Error
@@ -429,7 +433,10 @@ export const GroupAddExpensePage = () => {
   const handleBillAsImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    try { await scanBillFile(file); } finally { event.target.value = ""; }
+  };
 
+  const scanBillFile = async (file: File) => {
     setBillImageFile(file);
     setBillParseRetryAvailable(false);
     setBillParseRetryUsed(false);
@@ -443,10 +450,19 @@ export const GroupAddExpensePage = () => {
 
     setBillImageFile(resizedFile);
       await parseBillImage(resizedFile, 1);
-    } finally {
-      event.target.value = "";
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : t("billParseFailed"));
     }
   };
+
+  // Slika snimljena u brzim opcijama ("+" → Skeniraj račun): skeniraj je čim se grupa učita.
+  const groupReady = Boolean(group);
+  useEffect(() => {
+    if (!groupReady) return;
+    const file = takePendingScan();
+    if (file) void scanBillFile(file);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupReady]);
 
   const handleRetryBillParse = () => {
     if (!billImageFile || parsingBill || billParseRetryUsed) return;
@@ -849,7 +865,7 @@ export const GroupAddExpensePage = () => {
               className="billImageActionButton"
             >
               <Camera size={18} />
-              {parsingBill ? t("readingBill") : t("scanBill")}
+              {parsingBill ? t("readingBill") : t("scanShort")}
             </label>
 
             {/* Upload */}

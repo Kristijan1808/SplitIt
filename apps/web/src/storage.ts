@@ -6,8 +6,10 @@ export type SavedGroup = {
   participantName?: string | null;
   memberCount?: number;
   savedAt: string;
-  /** Id računa kojem grupa pripada; prazno za grupe stvorene bez računa. */
+  /** Id računa s kojeg je grupa došla; prazno za grupe ovog uređaja (stvorene/otvorene ovdje). */
   account?: string;
+  /** Vrsta pristupa (ako je poznata): grupe "samo registrirani" uvijek idu uz račun. */
+  accessType?: string;
 };
 
 const GROUPS_KEY = "splitit:groups";
@@ -62,6 +64,7 @@ export function saveGroupToLocalStorage(group: {
   name: string;
   code?: string | null;
   people?: readonly {id:string}[];
+  accessType?: string;
 }) {
   const groups = readSavedGroups();
   const existing = groups.find((entry) => entry.slug === group.slug);
@@ -74,7 +77,10 @@ export function saveGroupToLocalStorage(group: {
     participantId: existing?.participantId ?? null,
     participantName: existing?.participantName ?? null,
     savedAt: existing?.savedAt ?? new Date().toISOString(),
-    account: existing ? existing.account : currentAccount() ?? undefined
+    // Grupa stvorena ili otvorena na ovom uređaju pripada uređaju i ostaje i nakon odjave;
+    // samo grupe "samo registrirani" (bez računa nisu dostupne) vežu se uz račun.
+    account: existing ? existing.account : group.accessType === "REGISTERED_ONLY" ? currentAccount() ?? undefined : undefined,
+    accessType: group.accessType ?? existing?.accessType
   };
 
   writeSavedGroups([
@@ -121,16 +127,37 @@ export function getSavedGroup(slug: string): SavedGroup | null {
 }
 
 /** Nakon prijave: grupe s računa (server) dodaju se na uređaj i vežu uz račun. */
-export function mergeAccountGroups(account: string, list: readonly { slug: string; name: string; code?: string | null; createdAt?: string }[]) {
+export function mergeAccountGroups(account: string, list: readonly { slug: string; name: string; code?: string | null; createdAt?: string; accessType?: string }[]) {
   const groups = readSavedGroups();
   const known = new Map(groups.map((g) => [g.slug, g]));
   const added: SavedGroup[] = [];
   for (const g of list) {
     const existing = known.get(g.slug);
-    if (existing) { existing.name = g.name; existing.code = g.code ?? existing.code; if (existing.account && existing.account !== account) existing.account = account; continue; }
-    added.push({ slug: g.slug, name: g.name, code: g.code ?? undefined, participantId: null, participantName: null, savedAt: g.createdAt ?? new Date().toISOString(), account });
+    if (existing) { existing.name = g.name; existing.code = g.code ?? existing.code; existing.accessType = g.accessType ?? existing.accessType; if (existing.account && existing.account !== account) existing.account = account; continue; }
+    added.push({ slug: g.slug, name: g.name, code: g.code ?? undefined, participantId: null, participantName: null, savedAt: g.createdAt ?? new Date().toISOString(), account, accessType: g.accessType });
   }
   writeSavedGroups([...groups, ...added]);
+}
+
+/** Grupe na uređaju koje su došle s računa (za provjeru pripadaju li zapravo uređaju). */
+export function accountGroupSlugs(account: string): string[] {
+  return readSavedGroups().filter((g) => g.account === account).map((g) => g.slug);
+}
+
+/**
+ * Usklađivanje s provjerom servera: grupe koje ovaj uređaj ima (stvorio ih je ili im se pridružio)
+ * pripadaju uređaju i ostaju i nakon odjave. Ostale grupe s računa miču se s popisa uređaja kad ih
+ * račun više ne vraća (listed) ili pri odjavi (listed = null). Grupe i podaci ostaju na serveru.
+ */
+export function settleAccountGroups(account: string, owned: ReadonlySet<string>, listed: ReadonlySet<string> | null) {
+  const groups = readSavedGroups(), keep: SavedGroup[] = [];
+  for (const g of groups) {
+    if (g.account !== account) { keep.push(g); continue; }
+    if (owned.has(g.slug) && g.accessType !== "REGISTERED_ONLY") { keep.push({ ...g, account: undefined }); continue; }
+    if (listed && listed.has(g.slug)) { keep.push(g); continue; }
+    window.localStorage.removeItem(`${WHO_AM_I_PREFIX}${g.slug}`);
+  }
+  writeSavedGroups(keep);
 }
 
 /** Kod odjave: s uređaja se miču grupe vezane uz račun; grupe bez računa ostaju. */

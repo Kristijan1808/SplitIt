@@ -175,15 +175,15 @@ test("join credential errors use the requested language for unknown groups", asy
 });
 
 test("guest access still requires a group session and respects locked groups",async()=>{
- const old=prisma.groupSession.findFirst;
+ const old=prisma.groupSession.findMany;
  const mixed={...group,accessType:"MIXED"};
  try {
-  (prisma.groupSession as any).findFirst=async()=>null;
+  (prisma.groupSession as any).findMany=async()=>[];
   assert.equal((await ensureCanViewGroup(mixed,request())).allowed,false);
-  (prisma.groupSession as any).findFirst=async()=>({role:"MEMBER"});
+  (prisma.groupSession as any).findMany=async()=>[{role:"MEMBER"}];
   assert.equal((await ensureCanViewGroup(mixed,request())).allowed,true);
   assert.equal((await ensureCanEditGroup({...mixed,locked:true},request())).status,423);
- } finally {(prisma.groupSession as any).findFirst=old;}
+ } finally {(prisma.groupSession as any).findMany=old;}
 });
 
 test("forged bearer and public participant ID cannot claim someone else's receipt",()=>{

@@ -10,7 +10,8 @@
     "vercel-build": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "test": "tsc && node --test \"dist/**/*.test.js\""
   },
   "dependencies": {
     "@prisma/client": "^6.8.2",
@@ -23,7 +24,7 @@
     "multer": "^2.0.2",
     "nanoid": "^5.1.5",
     "openai": "^7.5.0",
-    "zod": "^3.25.28"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

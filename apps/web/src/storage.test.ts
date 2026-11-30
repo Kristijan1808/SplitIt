@@ -1,7 +1,7 @@
-import test from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { calculateGroupBalances } from "./storage.ts";
-import { calculateSettlements } from "../../../packages/shared/src/index.ts";
+import { calculateGroupBalances } from "./storage";
+import { calculateSettlements } from "../../../packages/shared/src/index";
 
 test("calculates simple debt settlements from shared expenses", () => {
   const balances = calculateGroupBalances({

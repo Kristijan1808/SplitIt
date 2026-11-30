@@ -16,3 +16,12 @@ export async function fileToAvatarDataUrl(file: File, size = 256): Promise<strin
   }
   throw new Error("Slika je prevelika. Odaberi manju sliku.");
 }
+
+/** Pretvori već izrezano platno u JPEG data URL dovoljno mali za API (isto ograničenje kao gore). */
+export function canvasToAvatarDataUrl(canvas: HTMLCanvasElement): string {
+  for (const quality of [0.88, 0.75, 0.6, 0.45]) {
+    const url = canvas.toDataURL("image/jpeg", quality);
+    if (url.length <= 68_000) return url;
+  }
+  throw new Error("Slika je prevelika. Odaberi manju sliku.");
+}

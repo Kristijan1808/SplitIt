@@ -10,10 +10,14 @@ async function scope(){
  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode((import.meta.env.VITE_API_URL??"http://localhost:4000")+"|"+identity));
  return prefix+Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("")+":";
 }
-export async function snapshotForEditor(slug:string){
+/** Zadnja spremljena snimka grupe s ovog uređaja (bez mreže). */
+export async function cachedSnapshot(slug:string):Promise<GroupSnapshot|null>{
+ try{const key=await scope(),raw=key&&localStorage.getItem(key+"group:"+slug);return raw?JSON.parse(raw) as GroupSnapshot:null}catch{return null}
+}
+export async function snapshotForEditor(slug:string,opts:{background?:boolean}={}){
  try{
-  const snapshot=await api.getGroupSnapshot(slug);
-  if(snapshot.group.accessType==="REGISTERED_ONLY"&&!snapshot.workflow.people.some(p=>p.mine))snapshot.workflow=await api.workflow(slug);
+  const snapshot=await api.getGroupSnapshot(slug,opts);
+  if(snapshot.group.accessType==="REGISTERED_ONLY"&&!snapshot.workflow.people.some(p=>p.mine))snapshot.workflow=await api.workflow(slug,opts);
   try{const key=await scope();if(key)localStorage.setItem(key+"group:"+slug,JSON.stringify(snapshot))}catch{/* private mode or full storage */}
   return snapshot;
  }catch(err){

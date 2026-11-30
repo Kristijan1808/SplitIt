@@ -1,7 +1,11 @@
+import {useBillMotion} from "./useBillMotion";
+import {FacetPlate} from "./HeaderFacets";
 import {categoryIcon} from "./catalog";
 import React from "react";
-import { Pressable, View, Modal, ScrollView, useWindowDimensions } from "react-native";
+import { Pressable, View, Modal, useWindowDimensions } from "react-native";
+import { ScrollView } from "./keyboard";
 import { Icon, Txt, useUI, s, Button } from "./ui";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { expenseNet } from "./domain.mjs";
 import type { Expense, Person } from "./types";
 export function ExpenseCard({
@@ -24,14 +28,9 @@ export function ExpenseCard({
   const desktop=useWindowDimensions().width>=1024;
   const pending=e.allocationComplete===false;
   const net = e.paymentIncomplete?null:expenseNet(e, personId);
-  const names = e.payers
-    .map(
-      (p) =>
-        people.find((x) => x.id === p.personId)?.name ??
-        p.person?.name ??
-        t("Sudionik", "Participant"),
-    )
-    .join(", ");
+  const motion=useBillMotion();
+  const insets=useSafeAreaInsets();
+  const names=e.payers.map(p=>(people.find(x=>x.id===p.personId)?.name??p.person?.name??t("Sudionik","Participant"))+(e.payers.length>1||e.paymentIncomplete?" · "+Number(p.amount).toFixed(2)+" "+currency:"")).join(", ");
   const label =
     e.paymentIncomplete?t("Saldo nakon ispravka", "Balance after correction"):
     net === null
@@ -47,19 +46,19 @@ export function ExpenseCard({
   const date = new Date(e.billDate||e.createdAt);
   const detailHeader=<View style={{backgroundColor:c.hero,paddingHorizontal:14,paddingVertical:11,borderRadius:10,gap:2}}><View style={s.between}><Txt bold size={21} style={{color:"#FFFDF2",flex:1}}>{e.note||t("Račun","Bill")}</Txt><Txt bold size={19} style={{color:"#FFFDF2"}}>{Number(e.totalAmount).toFixed(2)} {currency}</Txt></View><Txt size={13} style={{color:"#E4EFDF"}}>{t("Platili","Paid by")}: {names||"—"}</Txt></View>;
   return (
-    <View style={{ borderWidth:1,borderColor:c.line,backgroundColor:pending?c.dangerTint:c.card,borderRadius:18,paddingHorizontal:10,overflow:"hidden",marginVertical:2 }}>
+    <View style={{ borderWidth:1,borderColor:c.line,backgroundColor:pending?c.dangerTint:c.card,borderRadius:7,paddingHorizontal:10,overflow:"hidden",marginVertical:2 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded, disabled: busy }}
         accessibilityLabel={`${e.note || t("Račun", "Bill")}, ${Number(e.totalAmount).toFixed(2)} ${currency}`}
         disabled={busy}
-        onPress={onPress}
+        onPress={()=>motion.toggle(onPress)}
         style={{
           flexDirection: "row",
           alignItems: "center",
           gap: 8,
-          paddingVertical: 9,
-          minHeight: 70,
+          paddingVertical: 6,
+          minHeight: 54,
         }}
       >
         <View style={{ width: 24, alignItems: "center" }}>
@@ -72,14 +71,13 @@ export function ExpenseCard({
         </View>
         <View
           style={{
-            width: 32,
-            height: 36,
-            backgroundColor: c.tint,
-            borderRadius: 10,
+            width: 38,
+            height: 30,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
+          <FacetPlate fill={e.category==="food"?c.rose:e.category==="taxi"?c.successTint:c.tint}/>
           <Icon name={categoryIcon(e.category)} color={c.accent} />
         </View>
         <View style={{ flex: 1, minWidth:0, gap: 3 }}>
@@ -104,14 +102,11 @@ export function ExpenseCard({
             </Txt>
           )}
           <Txt muted size={10}>
-            {expanded ? "⌃" : "⌄"}
+            ›
           </Txt>
         </View>
       </Pressable>
-      {expanded&&desktop&&<Modal visible transparent animationType="fade" onRequestClose={onPress}><View style={{flex:1,backgroundColor:"#0007",alignItems:"flex-end"}}><View accessibilityViewIsModal style={{flex:1,width:520,maxWidth:"100%",backgroundColor:c.card,padding:20,gap:12}}>{detailHeader}<Button secondary compact label={t("Zatvori","Close")} onPress={onPress}/><ScrollView contentContainerStyle={{gap:10,paddingBottom:24}}>{children}</ScrollView></View></View></Modal>}
-      {expanded && !desktop && (
-        <View style={{ paddingBottom: 10, paddingTop:4, gap: 7 }}>{detailHeader}{children}</View>
-      )}
+      {expanded&&<Modal visible transparent={desktop} animationType={motion.reduce?"none":"slide"} onRequestClose={onPress}><View style={desktop?{flex:1,backgroundColor:"#0007",alignItems:"flex-end"}:{flex:1,backgroundColor:c.bg}}><View accessibilityViewIsModal style={desktop?{flex:1,width:520,maxWidth:"100%",backgroundColor:c.bg,padding:20,gap:12}:{flex:1,backgroundColor:c.bg,paddingHorizontal:16,paddingTop:insets.top+12,paddingBottom:insets.bottom+16,gap:12}}>{detailHeader}<ScrollView contentContainerStyle={{gap:10,paddingBottom:16}}>{children}</ScrollView><Button secondary label={t("Zatvori","Close")} onPress={onPress}/></View></View></Modal>}
     </View>
   );
 }

@@ -31,14 +31,14 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
         : issue.code === "too_small" ? "prekratko ili premalo"
         : issue.code === "too_big" ? "predugo ili preveliko"
         : issue.code === "invalid_type" ? "nedostaje ili je pogrešnog tipa"
-        : issue.code === "invalid_enum_value" ? "vrijednost nije dopuštena"
-        : issue.code === "invalid_string" ? "neispravan format"
+        : issue.code === "invalid_value" ? "vrijednost nije dopuštena"
+        : issue.code === "invalid_format" ? "neispravan format"
         : issue.message;
       return where + why;
     });
     res.status(400).json({
       error: "Neispravni podaci — " + reasons.join("; "),
-      details: error.flatten(),
+      details: z.flattenError(error),
     });
     return;
   }

@@ -21,12 +21,21 @@ apps/api/.env
 Example:
 
 ```env
-DATABASE_URL="postgresql://postgres.PROJECT_REF:YOUR_PASSWORD@aws-0-REGION.pooler.supabase.com:5432/postgres?sslmode=require"
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE"
 PORT=4000
 WEB_ORIGIN="http://localhost:5173"
 ```
 
 For serverless deployment, use transaction pooler port `6543` and add `?pgbouncer=true`.
+
+Optional:
+
+```env
+# Koliko dana vrijedi prijava ako se aplikacija ne koristi (zadano 7). Dok se koristi, obnavlja se sama.
+AUTH_TOKEN_DAYS=7
+# Broj proxyja/tunela ispred API-ja (zadano 1: devtunnels, Render, Nginx…). "false" ako je API izravno na internetu.
+TRUST_PROXY=1
+```
 
 ## 3. Frontend env
 
@@ -50,6 +59,14 @@ npm run dev
 
 Frontend: http://localhost:5173  
 Backend: http://localhost:4000
+
+## Tests
+
+```bash
+npm test            # API + web + Expo + regression, bez baze
+```
+
+Testovi u pregledniku (web i Expo) i upute: [e2e/README.md](e2e/README.md). Rade samo na testnoj bazi.
 
 ## Features
 

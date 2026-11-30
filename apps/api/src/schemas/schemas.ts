@@ -2,7 +2,8 @@ import { z } from "zod";
 
 export const createGroupSchema = z.object({
   name: z.string().trim().min(1).max(80),
-  password: z.string().trim().min(1).max(80),
+  // Isto pravilo kao u web i Expo aplikaciji (najmanje 4 znaka). Ulaz u postojeće grupe ostaje bez ograničenja.
+  password: z.string().trim().min(4).max(80),
   people: z.array(z.string().trim().min(1).max(60)),
   accessType: z.enum(["ANONYMOUS_ONLY", "REGISTERED_ONLY", "MIXED"]).default("ANONYMOUS_ONLY")
 }).superRefine((body, context) => {
@@ -19,9 +20,9 @@ export const createGroupSchema = z.object({
 
   if (body.people.length === 0) {
     context.addIssue({
-      code: z.ZodIssueCode.too_small,
+      code: "too_small",
       minimum: 1,
-      type: "array",
+      origin: "array",
       inclusive: true,
       path: ["people"],
       message: "Dodaj barem jednog sudionika"
@@ -77,7 +78,7 @@ export const addPersonSchema = z.object({
 // is completely valid.
 //
 export const createDraftExpenseSchema = z.object({
-  requestId: z.string().uuid().optional(),
+  requestId: z.guid().optional(),
   requireResponses: z.boolean().default(false),
   billDate: z.string().datetime().optional(),
   category: z.enum(["other","food","travel","home","fun"]).default("other"),

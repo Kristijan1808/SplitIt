@@ -272,6 +272,9 @@ export class GroupService {
     if (!user) throw Object.assign(new Error("Not logged in"), { status: 401 });
     return prisma.group.findMany({
       where: {
+        // Grupe "bez prijave" vezane su uz uređaj (ime se bira po uređaju), pa ne idu uz račun
+        // na druge uređaje; ostaju na uređaju na kojem se koriste. Mješovite i grupe s računima idu.
+        accessType: { not: "ANONYMOUS_ONLY" },
         OR: [
           { ownerUserId: user.id },
           { members: { some: { userId: user.id } } }

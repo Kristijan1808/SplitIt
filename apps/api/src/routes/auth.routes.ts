@@ -9,6 +9,7 @@ authRouter.post("/login", joinLimit, authService.login);
 authRouter.post("/google", joinLimit, authService.google);
 authRouter.get("/me", authService.me);
 authRouter.patch("/me/avatar", authService.setAvatar);
+authRouter.post("/me/password", joinLimit, authService.changePassword);
 authRouter.post("/logout", authService.logout);
 
 import {LoginTickets} from '../services/mobile-login.js';
@@ -23,5 +24,5 @@ authRouter.post('/device/approve',joinLimit,async(req,res)=>{
 authRouter.post('/device/take',async(req,res)=>{
  res.set('Cache-Control','no-store');const user=tickets.take(req.body.id,req.body.pickup);
  if(!user)return res.json({pending:true});
- res.json({session:{user,token:createToken(user)}});
+ res.json({session:{user,token:await createToken(user)}});
 });

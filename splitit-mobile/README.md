@@ -25,7 +25,7 @@ apps/api/.env
 Example:
 
 ```env
-DATABASE_URL="postgresql://postgres.PROJECT_REF:YOUR_PASSWORD@aws-0-REGION.pooler.supabase.com:5432/postgres?sslmode=require"
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE"
 PORT=4000
 WEB_ORIGIN="http://localhost:5173"
 ```

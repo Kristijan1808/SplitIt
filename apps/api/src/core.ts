@@ -1,6 +1,7 @@
 import { PrismaClient, Prisma } from "@prisma/client";
 import "dotenv/config";
 import jwt from "jsonwebtoken";
+import { createHash } from "node:crypto";
 import type { Request } from "express";
 
 
@@ -23,12 +24,23 @@ export function getJwtSecret() {
   return "dev-secret-change-me";
 }
 
-export function createToken(user: AuthUser) {
+/** Koliko dana vrijedi prijava bez korištenja aplikacije (AUTH_TOKEN_DAYS u .env, zadano 7). */
+export const TOKEN_DAYS = Math.min(90, Math.max(1, Number(process.env.AUTH_TOKEN_DAYS) || 7));
+/** Kratki otisak hasha lozinke: kad se lozinka promijeni, stari tokeni se više ne obnavljaju. */
+export const passwordStamp = (passwordHash: string) =>
+  createHash("sha256").update(passwordHash).digest("base64url").slice(0, 12);
+
+export function signToken(user: AuthUser, passwordHash: string) {
   return jwt.sign(
-    { userId: user.id, username: user.username },
+    { userId: user.id, username: user.username, pv: passwordStamp(passwordHash) },
     getJwtSecret(),
-    { algorithm: "HS256", expiresIn: "30d" },
+    { algorithm: "HS256", expiresIn: `${TOKEN_DAYS}d` },
   );
+}
+
+export async function createToken(user: AuthUser) {
+  const row = await prisma.user.findUnique({ where: { id: user.id }, select: { passwordHash: true } });
+  return signToken(user, row?.passwordHash ?? "");
 }
 
 export function getUserFromRequest(req: Request): AuthUser | null {

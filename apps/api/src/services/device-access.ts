@@ -2,12 +2,14 @@ import { prisma } from "../core.js";
 
 // Preserve existing group ownership on the original device without accounts.
 // Never claim old participants or bills using a name or a public participant ID.
-export async function preserveDeviceAccess(groupId: string, keys: string[]) {
+/** Vraća true ako je nešto prebačeno na ovaj uređaj (tada se sesije trebaju ponovno pročitati). */
+export async function preserveDeviceAccess(groupId: string, keys: string[], known?: { key: string; role: string }[]): Promise<boolean> {
   const device = keys.find(k => k.startsWith("guest:"));
   const legacy = keys.find(k => k.startsWith("user:"));
-  if (!device || !legacy) return;
-  const previous = await prisma.groupSession.findUnique({where:{groupId_key:{groupId,key:legacy}}});
-  if (!previous) return;
+  if (!device || !legacy) return false;
+  // Ako su sesije ovog uređaja već dohvaćene, nema potrebe za još jednim upitom.
+  const previous = known ? known.find(x => x.key === legacy) ?? null : await prisma.groupSession.findUnique({where:{groupId_key:{groupId,key:legacy}}});
+  if (!previous) return false;
   await prisma.$transaction(async tx => {
     const current = await tx.groupSession.findUnique({where:{groupId_key:{groupId,key:device}}});
     const rank: Record<string,number> = { MEMBER: 0, ADMIN: 1, OWNER: 2 };
@@ -18,4 +20,5 @@ export async function preserveDeviceAccess(groupId: string, keys: string[]) {
     await tx.expense.updateMany({where:{groupId,creatorKey:legacy},data:{creatorKey:device}});
     await tx.expenseDraft.updateMany({where:{groupId,creatorKey:legacy},data:{creatorKey:device}});
   });
+  return true;
 }

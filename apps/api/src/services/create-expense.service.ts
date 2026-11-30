@@ -14,7 +14,7 @@ export const createExpense:RequestHandler=async(req,res,next)=>{
  try {
   const group=res.locals.group;const access=await ensureCanEditGroup(group,req);
   if(!access.allowed){res.status(access.status).json({error:access.error});return;}
-  const uuid=z.string().uuid().parse(req.body.requestId);const owner=creatorKey(req);
+  const uuid=z.guid().parse(req.body.requestId);const owner=creatorKey(req);
   requestId=`${group.id}:${owner}:${uuid}`;
   let prior=await prisma.expense.findUnique({where:{requestId},include:expenseDetailsInclude});
   if(!prior){for(const oldKey of billKeys(req).filter(key=>key!==owner)){prior=await prisma.expense.findUnique({where:{requestId:`${group.id}:${oldKey}:${uuid}`},include:expenseDetailsInclude});if(prior)break;}}

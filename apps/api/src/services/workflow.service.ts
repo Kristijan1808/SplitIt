@@ -1,4 +1,4 @@
-import { participantIdentity, accountAvatars } from "./participant-identity.js";
+import { participantIdentity, accountAvatars, linkMixedIdentity } from "./participant-identity.js";
 import {identityTarget} from "./identity-target.js";
 import {listCurrencies} from "./fx-provider.js";
 import {currencySchema} from "./currency.service.js";
@@ -22,16 +22,18 @@ export async function actorPerson(req:Request,groupId:string,access:string){
  return person;
 }
 export const groupGate:RequestHandler=async(req,res,next)=>{try{
- const group=await prisma.group.findUnique({where:{slug:req.params.slug as string}});
- if(!group)throw failure("Grupa nije pronađena.",404);
- const access=await ensureCanViewGroup(group,req);if(!access.allowed)throw failure(access.error!,access.status);
- const authUser=getUserFromRequest(req);
- const [sessions,membership]=await Promise.all([
-  prisma.groupSession.findMany({where:{groupId:group.id,key:{in:billKeys(req)}}}),
-  authUser?prisma.groupMember.findUnique({where:{groupId_userId:{groupId:group.id,userId:authUser.id}}}):null
+ // Grupa, sesije uređaja i članstvo dohvaćaju se odjednom (po slugu), ne jedno za drugim.
+ const slug=req.params.slug as string,keys=billKeys(req),authUser=getUserFromRequest(req);
+ const [group,sessions,membership]=await Promise.all([
+  prisma.group.findUnique({where:{slug}}),
+  prisma.groupSession.findMany({where:{group:{slug},key:{in:keys}}}),
+  authUser?prisma.groupMember.findFirst({where:{group:{slug},userId:authUser.id}}):null
  ]);
- res.locals.group=group;res.locals.admin=sessions.some(session=>["OWNER","ADMIN"].includes(session.role))||!!membership&&["OWNER","ADMIN"].includes(membership.role)||(!!authUser&&group.ownerUserId===authUser.id);
- res.locals.owner=!!group.ownerKey&&billKeys(req).includes(group.ownerKey)||(!!authUser&&group.ownerUserId===authUser.id);
+ if(!group)throw failure("Grupa nije pronađena.",404);
+ const access=await ensureCanViewGroup(group,req,{sessions,member:membership});if(!access.allowed)throw failure(access.error!,access.status);
+ const current=access.sessions??sessions;
+ res.locals.group=group;res.locals.admin=current.some(session=>["OWNER","ADMIN"].includes(session.role))||!!membership&&["OWNER","ADMIN"].includes(membership.role)||(!!authUser&&group.ownerUserId===authUser.id);
+ res.locals.owner=!!group.ownerKey&&keys.includes(group.ownerKey)||(!!authUser&&group.ownerUserId===authUser.id);
  next();
 }catch(e){next(e)}};
 export const adminGate:RequestHandler=(_req,res,next)=>res.locals.admin?next():next(failure("Ovu radnju može izvršiti administrator grupe.",403));
@@ -46,6 +48,9 @@ workflowRouter.get("/",wrap(async(req,res)=>{
  prisma.draftSelection.findMany({where:{draft:{groupId:g.id,confirmedExpenseId:null}}}),
  prisma.settlementTransfer.findMany({where:{groupId:g.id},orderBy:{createdAt:"desc"}}),
  prisma.groupSession.findMany({where:{groupId:g.id}})]);
+ // Mješovita grupa: ime odabrano na ovom uređaju prije povezivanja s računom poveže se s računom
+ // (jednom), da te prepozna i na drugim uređajima na kojima si prijavljen.
+ await linkMixedIdentity(g,user?.id,keys,people);
  const avatars=await accountAvatars(people);
  res.json({avatar:g.avatar,archived:g.archived,canAdmin:res.locals.admin,canOwn:res.locals.owner,
  people:people.map(p=>({id:p.id,name:p.name,role:sessions.find(s=>s.key===p.identityKey)?.role||"MEMBER",inactive:p.inactive,avatar:p.userId?avatars.get(p.userId)??null:null,...participantIdentity(p,g.accessType,user?.id,keys)})),selections,
@@ -62,16 +67,21 @@ workflowRouter.post("/identity",wrap(async(req,res)=>{
  if(!person||person.id!==requestedPersonId)throw failure("Choose the participant linked to your account.",403);
  res.json({ok:true,personId:person.id});return;
  }
+ // Mješovita grupa + prijava: ime se veže i uz račun, pa te prepozna na svakom uređaju s tim računom.
+ const account=g.accessType==="MIXED"?getUserFromRequest(req):null;
  await prisma.$transaction(async tx=>{
  const live=await tx.group.findUniqueOrThrow({where:{id:g.id}});
  if(live.locked||live.archived)throw failure("Grupa je zaključana ili arhivirana.",423);
  personId=await identityTarget(tx,g.id,req.body,keys);
  const p=await tx.person.findFirst({where:{id:personId,groupId:g.id,inactive:false}});
  if(!p)throw failure("Sudionik nije pronađen.",404);
+ if(p.userId&&p.userId!==account?.id)throw failure("Ovaj sudionik je već povezan s drugim računom.",409);
+ if(account&&p.userId===account.id)return; // već tvoj preko računa (npr. odabran na drugom uređaju)
  if(p.identityKey&&!keys.includes(p.identityKey))throw failure("Ovaj sudionik je već povezan s drugim uređajem.",409);
  const prior=await tx.person.findFirst({where:{groupId:g.id,identityKey:{in:keys},id:{not:personId}}});
  if(prior)throw failure("Već imaš povezano ime u ovoj grupi. Za ispravak se obrati administratoru.",409);
- await tx.person.update({where:{id:personId},data:{identityKey:key}});
+ if(account&&await tx.person.findFirst({where:{groupId:g.id,userId:account.id,id:{not:personId}}}))throw failure("Tvoj račun je već povezan s drugim imenom u ovoj grupi. Za ispravak se obrati administratoru.",409);
+ await tx.person.update({where:{id:personId},data:{identityKey:key,...(account?{userId:account.id}:{})}});
  },serial);res.json({ok:true,personId});
 }));
 workflowRouter.patch("/people/:id",adminGate,wrap(async(req,res)=>{
@@ -119,7 +129,7 @@ workflowRouter.delete("/drafts/:id",wrap(async(req,res)=>{
 }));
 workflowRouter.post("/transfers",wrap(async(req,res)=>{
  const g=res.locals.group;await editable(req,g);const me=await actorPerson(req,g.id,g.accessType);
- const b=z.object({requestId:z.string().uuid(),fromId:z.string(),toId:z.string(),amount:z.number().positive().max(1000000).refine(v=>Math.abs(v*100-Math.round(v*100))<1e-7),note:z.string().max(200).optional(),occurredAt:z.string().datetime()}).strict().parse(req.body);
+ const b=z.object({requestId:z.guid(),fromId:z.string(),toId:z.string(),amount:z.number().positive().max(1000000).refine(v=>Math.abs(v*100-Math.round(v*100))<1e-7),note:z.string().max(200).optional(),occurredAt:z.string().datetime()}).strict().parse(req.body);
  if(b.fromId===b.toId)throw failure("Odaberi dvije različite osobe.");
  if(![b.fromId,b.toId].includes(me.id))throw failure("Možeš evidentirati samo uplatu u kojoj sudjeluješ.",403);
  const people=await prisma.person.count({where:{id:{in:[b.fromId,b.toId]},groupId:g.id}});if(people!==2)throw failure("Obje osobe moraju pripadati grupi.");
@@ -140,7 +150,8 @@ workflowRouter.post("/people/:id/release",adminGate,wrap(async(req,res)=>{
  const p=await prisma.person.findFirst({where:{id:req.params.id as string,groupId:res.locals.group.id}});
  if(!p)throw failure("Sudionik nije pronađen.",404);
  // Releasing a ime sudionikae never transfers ownership of its historical bills.
- await prisma.$transaction(async tx=>{await tx.person.update({where:{id:p.id},data:{identityKey:null}});await tx.history.create({data:{groupId:p.groupId,entity:"PERSON",entityId:p.id,action:"UPDATE",message:`Administrator je oslobodio ime sudionika ${p.name} za novo povezivanje.`}})});res.json({ok:true});
+ // U mješovitoj grupi oslobađa se i veza na račun (u grupi s računima račun ostaje).
+ await prisma.$transaction(async tx=>{await tx.person.update({where:{id:p.id},data:{identityKey:null,...(res.locals.group.accessType==="MIXED"?{userId:null}:{})}});await tx.history.create({data:{groupId:p.groupId,entity:"PERSON",entityId:p.id,action:"UPDATE",message:`Administrator je oslobodio ime sudionika ${p.name} za novo povezivanje.`}})});res.json({ok:true});
 }));
 workflowRouter.patch("/people/:id/role",wrap(async(req,res)=>{
  if(!res.locals.owner)throw failure("Samo vlasnik može mijenjati administratore.",403);

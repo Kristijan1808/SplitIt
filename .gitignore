@@ -33,3 +33,6 @@ pnpm-debug.log*
 # os
 .DS_Store
 Thumbs.db
+# testovi u pregledniku
+e2e/report
+e2e/results

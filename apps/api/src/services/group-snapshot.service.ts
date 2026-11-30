@@ -1,7 +1,8 @@
 import type { RequestHandler } from "express";
-import {participantIdentity,accountAvatars} from "./participant-identity.js";
+import {participantIdentity,accountAvatars,linkMixedIdentity} from "./participant-identity.js";
 import { prisma,getUserFromRequest } from "../core.js";
-import { groupDetailsInclude, serializeGroup } from "../utils.js";
+import { serializeGroup } from "../utils.js";
+import { loadGroupDetails } from "./group-details.js";
 import { billKeys } from "./bill-permissions.js";
 import { calculateBalances } from "./balance-domain.js";
 
@@ -10,11 +11,9 @@ export const groupSnapshot: RequestHandler = async (req, res, next) => {
     const group = res.locals.group;
     const keys = billKeys(req);
     const user=getUserFromRequest(req);
-    const [details, selections, transfers, sessions] = await Promise.all([
-      prisma.group.findUnique({
-        where: { id: group.id },
-        include: groupDetailsInclude
-      }),
+    // Sve u jednom krugu do baze (umjesto ~10 uzastopnih upita) — vidi group-details.ts.
+    const [details, selections, transfers, sessions, avatarUsers] = await Promise.all([
+      loadGroupDetails(group),
       prisma.draftSelection.findMany({
         where: { draft: { groupId: group.id, confirmedExpenseId: null } }
       }),
@@ -22,20 +21,19 @@ export const groupSnapshot: RequestHandler = async (req, res, next) => {
         where: { groupId: group.id },
         orderBy: { createdAt: "desc" }
       }),
-      prisma.groupSession.findMany({ where: { groupId: group.id } })
+      prisma.groupSession.findMany({ where: { groupId: group.id } }),
+      prisma.user.findMany({ where: { people: { some: { groupId: group.id } } }, select: { id: true, avatarImage: true } })
     ]);
 
-    if (!details) {
-      res.status(404).json({ error: "Group not found" });
-      return;
-    }
-
     // Existing members from older groups may not have an account-linked participant yet.
+    let avatars = new Map(avatarUsers.filter((u) => u.avatarImage).map((u) => [u.id, u.avatarImage as string]));
+    // Mješovita grupa: ime odabrano na ovom uređaju poveže se s računom (vidi linkMixedIdentity).
+    await linkMixedIdentity(group,user?.id,keys,details.people);
     if(group.accessType==="REGISTERED_ONLY" && user && !details.people.some(p=>p.userId===user.id)){
       const linked=await prisma.person.upsert({where:{groupId_userId:{groupId:group.id,userId:user.id}},create:{groupId:group.id,userId:user.id,name:user.username},update:{}});
       details.people.push(linked);
+      avatars = await accountAvatars(details.people);
     }
-    const avatars = await accountAvatars(details.people);
     res.json({
       group: serializeGroup(details),
       drafts: [],
