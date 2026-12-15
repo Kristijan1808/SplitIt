@@ -1,6 +1,9 @@
 import React, { createContext, forwardRef, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Platform, ScrollView as RNScrollView, type ScrollViewProps } from "react-native";
 
+/** Instanca ScrollViewa (RN 0.88 ga je pretvorio iz klase u funkcijsku komponentu). */
+export type ScrollViewRef = React.ComponentRef<typeof RNScrollView>;
+
 /**
  * Tipkovnica na mobitelu:
  * - polje u koje se piše pomakne se iznad tipkovnice (svaki ScrollView iz ove datoteke to zna),
@@ -52,9 +55,9 @@ function assign<T>(ref: Ref<T>, value: T | null) {
   else if (ref && typeof ref === "object") (ref as React.MutableRefObject<T | null>).current = value;
 }
 
-export const ScrollView = forwardRef<RNScrollView, ScrollViewProps>(function ScrollView(props, ref) {
+export const ScrollView = forwardRef<ScrollViewRef, ScrollViewProps>(function ScrollView(props, ref) {
   const parent = useContext(ScrollCtx);
-  const inner = useRef<RNScrollView | null>(null);
+  const inner = useRef<ScrollViewRef | null>(null);
   const offset = useRef(0);
   const api = useMemo<Reveal>(() => ({
     reveal: (node) => {

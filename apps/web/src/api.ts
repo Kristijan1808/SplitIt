@@ -208,6 +208,8 @@ export type FxQuote={id:string;rate:number;base:string;quote:string;expiresAt:st
 export const api = {
   leaveGroup: (slug: string) => request<{ ok: boolean }>(`/groups/${encodeURIComponent(slug)}/workflow/leave`, { method: "POST", body: "{}" }),
   me: () => request<{ user: AuthUser }>("/auth/me", undefined, { background: true }),
+  setMyCurrencies: (currencies: string[]) =>
+    request<{ currencies: string[] }>("/auth/me/currencies", { method: "PUT", body: JSON.stringify({ currencies }) }, { background: true }),
   setProfileImage: (image: string | null) =>
     request<{ ok: boolean }>("/auth/me/avatar", { method: "PATCH", body: JSON.stringify({ image }) }),
   changePassword: (body: { currentPassword: string; newPassword: string; repeatPassword: string }) =>
@@ -264,7 +266,7 @@ export const api = {
       `/groups/${slug}/${finalized ? "expenses" : "draft-expenses"}/${id}/items/${itemId}/mine`,
       { method: "PATCH", body: JSON.stringify(typeof selected === "number" ? { units: selected } : { selected }) },
     ),
-  parseBillImage: async (file: File, attempt = 1): Promise<{ items: ParsedBillItem[]; merchant?: string | null }> => {
+  parseBillImage: async (file: File, attempt = 1): Promise<{ items: ParsedBillItem[]; merchant?: string | null; currency?: string | null }> => {
     startApiLoading();
 
     try {
@@ -282,7 +284,7 @@ export const api = {
       });
       if (adoptAuthHeaders(response, token)) showToast(translations[getStoredLanguage()].sessionExpired);
 
-      return responseJson<{ items: ParsedBillItem[]; merchant?: string | null }>(response);
+      return responseJson<{ items: ParsedBillItem[]; merchant?: string | null; currency?: string | null }>(response);
     } finally {
       endApiLoading();
     }

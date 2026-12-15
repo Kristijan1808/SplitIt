@@ -34,12 +34,12 @@ const withFont = (style: TextProps["style"]) => {
   return [style, { fontFamily: family(flat.fontWeight), fontWeight: "normal" as const }];
 };
 
-export const Text = forwardRef<RNText, TextProps>(function Text(props, ref) {
+export const Text = forwardRef<React.ComponentRef<typeof RNText>, TextProps>(function Text(props, ref) {
   return <RNText ref={ref} {...props} style={withFont(props.style)} />;
 });
-export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextInput(props, ref) {
+export const TextInput = forwardRef<React.ComponentRef<typeof RNTextInput>, TextInputProps>(function TextInput(props, ref) {
   const scroll = useRevealInput();
-  const inner = useRef<RNTextInput | null>(null);
+  const inner = useRef<React.ComponentRef<typeof RNTextInput> | null>(null);
   return (
     <RNTextInput
       {...props}

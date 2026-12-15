@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react";
 import { View, Pressable, Image, Platform, useWindowDimensions } from "react-native";
 import { ScrollView } from "./keyboard";
 import { Text, TextInput } from "./font";
-import { Camera, ChevronDown, ChevronRight, ImagePlus, KeyRound, Trash2, Compass } from "lucide-react-native";
+import { Camera, ChevronDown, ChevronRight, ImagePlus, KeyRound, Trash2, Compass, Coins } from "lucide-react-native";
+import { MyCurrenciesEditor } from "./CurrencyPicker";
+import { saveMyCurrencies, useMyCurrencies } from "./currencyPrefs";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import { Txt, useUI } from "./ui";
@@ -13,6 +15,7 @@ import { PalettePicker } from "./PalettePicker";
 import { LanguagePicker } from "./LanguagePicker";
 import { appearanceLabels, type PaletteId, type ThemeMode } from "./palettes";
 import { wt } from "./webStrings";
+import { useTourRef, useTourScroll } from "./Tour";
 import type { Session } from "./storage";
 
 const photoCopy = {
@@ -65,6 +68,8 @@ export function SettingsScreen({ session, avatar, setAvatar, locale, themeMode, 
       catch (e) { setPwMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }); }
     })();
   };
+  const myCur = useMyCurrencies(), [curOpen, setCurOpen] = useState(false);
+  const tourRef = useTourRef(), tourScroll = useTourScroll("settings");
   const card = [shadow, { backgroundColor: c.card, borderRadius: 24, paddingVertical: 22, paddingHorizontal: 24, gap: 14 }];
   const label = (s: string) => <Text style={{ fontSize: 12, fontWeight: "800", letterSpacing: 1, color: c.muted, marginTop: 16, marginHorizontal: 6, textTransform: "uppercase" }}>{s}</Text>;
   const pwInput = (key: keyof typeof pw, l: string) => (
@@ -91,11 +96,12 @@ export function SettingsScreen({ session, avatar, setAvatar, locale, themeMode, 
     </Pressable>
   );
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[pageStyle(width, "settings"), { gap: 12 }]}>
+    <ScrollView ref={tourScroll.scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={pageStyle(width, "settings")}>
+      <View ref={tourScroll.content} collapsable={false} style={{ gap: 12 }}>
       <Txt bold size={30} style={{ fontWeight: "800", letterSpacing: -0.9, lineHeight: 39 }}>{wt(t, "settingsNav")}</Txt>
       {label(wt(t, "myAccount"))}
       {session ? (
-        <View style={card}>
+        <View ref={tourRef("settings.account")} collapsable={false} style={card}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
             <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: c.tint, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
               {avatar ? <Image source={{ uri: avatar }} style={{ width: 72, height: 72 }} /> : <Txt bold size={28}>{(session.user.username || "?").slice(0, 1).toUpperCase()}</Txt>}
@@ -123,7 +129,7 @@ export function SettingsScreen({ session, avatar, setAvatar, locale, themeMode, 
           </View>
         </View>
       ) : (
-        <View style={card}>
+        <View ref={tourRef("settings.account")} collapsable={false} style={card}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
             <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: c.tint, alignItems: "center", justifyContent: "center" }}><Txt bold size={22}>?</Txt></View>
             <View style={{ flex: 1 }}><Txt bold size={18}>{wt(t, "settingsGuestTitle")}</Txt><Txt muted size={12}>{wt(t, "settingsGuestHint")}</Txt></View>
@@ -135,7 +141,7 @@ export function SettingsScreen({ session, avatar, setAvatar, locale, themeMode, 
         </View>
       )}
       {session && (
-        <View style={card}>
+        <View ref={tourRef("settings.password")} collapsable={false} style={card}>
           {rowHead(KeyRound, wt(t, "pwTitle"), google ? wt(t, "pwHintGoogle") : wt(t, "pwHint"), !pwOpen && rowWide ? smallBtn(wt(t, "pwChange"), () => { setPwOpen(true); setPwMsg(null); }) : undefined)}
           {!pwOpen && !rowWide && <View style={{ alignSelf: "flex-start" }}>{smallBtn(wt(t, "pwChange"), () => { setPwOpen(true); setPwMsg(null); })}</View>}
           {pwOpen && <>
@@ -151,7 +157,7 @@ export function SettingsScreen({ session, avatar, setAvatar, locale, themeMode, 
         </View>
       )}
       {label(wt(t, "settingsLook"))}
-      <View style={card}>
+      <View ref={tourRef("settings.look")} collapsable={false} style={card}>
         <Txt bold size={16} style={{ fontWeight: "800" }}>{wt(t, "language")}</Txt>
         <LanguagePicker selected={locale} onChange={(code) => preferences(code, themeMode)} />
         <View style={{ height: 1, backgroundColor: c.line, marginVertical: 4 }} />
@@ -167,18 +173,24 @@ export function SettingsScreen({ session, avatar, setAvatar, locale, themeMode, 
           ))}
         </View>
       </View>
+      <View ref={tourRef("settings.currencies")} collapsable={false} style={card}>
+        {rowHead(Coins, wt(t, "myCurrencies"), myCur.length ? myCur.join(" · ") : wt(t, "myCurrenciesNone"), rowWide ? smallBtn(wt(t, "editCurrencies"), () => setCurOpen(true)) : undefined)}
+        {!rowWide && <View style={{ alignSelf: "flex-start" }}>{smallBtn(wt(t, "editCurrencies"), () => setCurOpen(true))}</View>}
+      </View>
+      <MyCurrenciesEditor visible={curOpen} initial={myCur} onSave={saveMyCurrencies} onClose={() => setCurOpen(false)} />
       {onTour && (
-        <View style={card}>
+        <View ref={tourRef("settings.tour")} collapsable={false} style={card}>
           {rowHead(Compass, wt(t, "tourTitle"), wt(t, "tourHint"), rowWide ? smallBtn(wt(t, "tourReplay"), onTour) : undefined)}
           {!rowWide && <View style={{ alignSelf: "flex-start" }}>{smallBtn(wt(t, "tourReplay"), onTour)}</View>}
         </View>
       )}
       {label(wt(t, "subscriptions"))}
-      <Pressable accessibilityRole="link" onPress={onPlans} style={({ pressed }) => [...card, { flexDirection: "row", alignItems: "center", opacity: pressed ? 0.85 : 1 }]}>
+      <Pressable ref={tourRef("settings.plans")} collapsable={false} accessibilityRole="link" onPress={onPlans} style={({ pressed }) => [...card, { flexDirection: "row", alignItems: "center", opacity: pressed ? 0.85 : 1 }]}>
         <View style={{ flex: 1 }}><Txt bold>{wt(t, "subscriptions")}</Txt><Txt muted size={12}>{wt(t, "settingsPlansHint")}</Txt></View>
         <Txt bold size={20} style={{ color: c.accent, fontWeight: "800" }}>{"\u203A"}</Txt>
       </Pressable>
       <Txt muted size={12} style={{ textAlign: "center", marginTop: 8 }}>{t("Verzija", "Version")} · 1.0.0{!API_URL ? " · " + t("API još nije konfiguriran.", "API is not configured yet.") : ""}</Txt>
+    </View>
     </ScrollView>
   );
 }

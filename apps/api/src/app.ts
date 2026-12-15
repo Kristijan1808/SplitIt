@@ -44,7 +44,7 @@ const isAllowedOrigin = (origin: string | undefined) =>
 app.use(
   cors({
     origin: (origin, done) => done(null, isAllowedOrigin(origin)),
-    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: [
       "Content-Type",
       "Authorization",

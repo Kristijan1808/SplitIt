@@ -1,7 +1,7 @@
 export type AccessType = "ANONYMOUS_ONLY" | "REGISTERED_ONLY" | "MIXED";
 export type GroupRole = "OWNER" | "MEMBER";
 
-export type AuthUser = { id: string; username: string; avatarImage?: string | null; googleAccount?: boolean };
+export type AuthUser = { id: string; username: string; avatarImage?: string | null; googleAccount?: boolean; preferredCurrencies?: string[] };
 export type AccountGroup = {
   slug: string;
   name: string;
@@ -104,6 +104,7 @@ export type Expense = {
   unassignedCount?:number;
   unassignedAmount?:number;
   paymentIncomplete?:boolean;
+  provisionalShares?:{personId:string;amount:number}[];
   canManage?: boolean;
   legacyOwner?: boolean;
   id: string;

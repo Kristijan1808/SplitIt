@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { collectErrors, skipExpoTours, uid } from "./helpers";
+import { collectErrors, skipExpoTours, uid, mockBillScans, mockCurrencies, tinyPng, twoRounds } from "./helpers";
 
 // Expo aplikacija u pregledniku (npx expo start --web ili izvoz za web). Isti tijek kao na webu.
 test.describe.configure({ mode: "serial" });
@@ -187,4 +187,120 @@ test("grupa \"samo anonimni\" ostaje na uređaju nakon odjave i ponovne prijave;
   await page.goto("/my-groups");
   await expect(page.getByText(name).first()).toBeVisible();
   noErrors();
+});
+
+test("drugi skenirani račun pridodaje stavke: Ožujsko 1+2, Heineken 1+1", async ({ page, context }) => {
+  await skipExpoTours(context);
+  await acceptDialogs(page);
+  const noErrors = collectErrors(page);
+  const user = "sk" + uid();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Napravi račun" }).click();
+  await page.getByLabel("Korisničko ime", { exact: true }).fill(user);
+  await page.getByLabel("E-pošta").fill(user + "@test.hr");
+  await page.getByLabel("Lozinka", { exact: true }).fill("lozinka123");
+  await page.getByLabel("Ponovi lozinku").fill("lozinka123");
+  await page.getByRole("button", { name: "Izradi račun" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.goto("/new");
+  await page.getByLabel("Naziv grupe").fill("Kafić " + uid());
+  await page.getByLabel("Lozinka", { exact: true }).fill("tajna123");
+  await page.getByLabel("Sudionik 1").fill("Ivo");
+  await page.getByRole("button", { name: "Napravi novu grupu" }).click();
+  await expect(page).toHaveURL(/\/g\/[^/]+/);
+  await page.getByRole("button", { name: "Ivo" }).click();
+
+  await mockBillScans(page, twoRounds);
+  await page.getByRole("button", { name: "Dodaj trošak" }).click();
+  await page.getByText("Upiši ručno").click();
+  await page.getByRole("radio", { name: /Po stavkama/ }).click();
+  for (const n of [1, 2]) {
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: n === 1 ? "Učitaj sliku" : "Učitaj još jedan" }).click();
+    await (await chooser).setFiles(tinyPng);
+    await expect(page.getByText(`Skenirano računa: ${n}`)).toBeVisible();
+  }
+  await expect(page.getByText("Ožujsko")).toHaveCount(1);
+  await expect(page.getByText("Heineken")).toHaveCount(1);
+  await expect(page.getByText("3 × 3.00")).toBeVisible();
+  await expect(page.getByText("2 × 4.00")).toBeVisible();
+  await expect(page.getByText("9,00 €").first()).toBeVisible();
+  await expect(page.getByText("8,00 €").first()).toBeVisible();
+  noErrors();
+});
+
+test("moje valute u postavkama i valuta prepoznata na skeniranom računu", async ({ page, context }) => {
+  await skipExpoTours(context);
+  await acceptDialogs(page);
+  const noErrors = collectErrors(page);
+  await mockCurrencies(page);
+  const user = "va" + uid();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Napravi račun" }).click();
+  await page.getByLabel("Korisničko ime", { exact: true }).fill(user);
+  await page.getByLabel("E-pošta").fill(user + "@test.hr");
+  await page.getByLabel("Lozinka", { exact: true }).fill("lozinka123");
+  await page.getByLabel("Ponovi lozinku").fill("lozinka123");
+  await page.getByRole("button", { name: "Izradi račun" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+
+  await page.getByRole("button", { name: "Odaberi", exact: true }).first().click();
+  await page.getByRole("checkbox", { name: /^HUF/ }).click();
+  await page.getByRole("checkbox", { name: /^EUR/ }).click();
+  await page.getByRole("button", { name: "Spremi" }).click();
+  await expect(page.getByText("HUF · EUR")).toBeVisible();
+
+  await page.goto("/new");
+  await page.getByLabel("Naziv grupe").fill("Valute " + uid());
+  await page.getByLabel("Lozinka", { exact: true }).fill("tajna123");
+  await page.getByLabel("Sudionik 1").fill("Ivo");
+  await page.getByRole("button", { name: "Napravi novu grupu" }).click();
+  await expect(page).toHaveURL(/\/g\/[^/]+/);
+  await page.getByRole("button", { name: "Ivo" }).click();
+  await mockBillScans(page, twoRounds, ["HUF", "EUR"]);
+  await page.getByRole("button", { name: "Dodaj trošak" }).click();
+  await page.getByText("Upiši ručno").click();
+
+  await page.getByRole("button", { name: /^Odaberi valutu: EUR/ }).click();
+  await expect(page.getByRole("radio", { name: /^(HUF|EUR) / })).toHaveCount(2);
+  await expect(page.getByRole("radio", { name: /^USD/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /Prikaži sve valute \(4\)/ }).click();
+  await expect(page.getByRole("radio", { name: /^USD/ })).toBeVisible();
+  await page.getByRole("button", { name: "Zatvori" }).click();
+
+  await page.getByRole("radio", { name: /Po stavkama/ }).click();
+  let chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Učitaj sliku" }).click();
+  await (await chooser).setFiles(tinyPng);
+  await expect(page.getByText("Račun je u valuti HUF — valuta je promijenjena.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Odaberi valutu: HUF/ })).toBeVisible();
+
+  chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Učitaj još jedan" }).click();
+  await (await chooser).setFiles(tinyPng);
+  await expect(page.getByText(/Ovaj račun je u valuti EUR, a trošak u HUF/)).toBeVisible();
+  await expect(page.getByText("Skenirano računa: 1")).toBeVisible();
+  noErrors();
+});
+
+test("vodič za postavke: koraci bez lozinke za korisnika bez računa, ne vraća se nakon 'Gotovo'", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("splitit.guestChosen", "true");
+    if (sessionStorage.getItem("e2e-set")) return;
+    for (const id of ["home", "todo", "group", "bill", "billItems"]) localStorage.setItem("splitit.tour." + id, "true");
+    sessionStorage.setItem("e2e-set", "1");
+  });
+  await page.goto("/settings");
+  const card = page.getByRole("alert");
+  await expect(card).toContainText("Tvoj račun");
+  await expect(card.getByText(/^1 OD 5$/i)).toBeVisible();
+  for (const title of ["Jezik i tema", "Moje valute", "Ponovi vodič", "Pretplate"]) {
+    await page.getByRole("button", { name: "Dalje" }).click();
+    await expect(card).toContainText(title);
+  }
+  await page.getByRole("button", { name: "Gotovo" }).click();
+  await expect(page.getByRole("button", { name: "Gotovo" })).toHaveCount(0);
+  await page.reload();
+  await page.waitForTimeout(2500);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

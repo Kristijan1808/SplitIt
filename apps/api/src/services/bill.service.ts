@@ -17,7 +17,7 @@ export class BillService {
         Number(req.body?.attempt) === 2 ? 2 : 1
       );
 
-      res.json({ items: [...items], merchant: (items as { merchant?: string | null }).merchant ?? null });
+      res.json({ items: [...items], merchant: items.merchant ?? null, currency: items.currency ?? null });
     } catch (error) {
       next(error);
     }

@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { adoptAccountCurrencies } from "./currencyPrefs";
 import { getAuthToken, getAuthUser, isLoggedIn, saveAuth } from "./auth";
 import { accountGroupSlugs, mergeAccountGroups, settleAccountGroups } from "./storage";
 
@@ -35,6 +36,7 @@ export async function refreshAuthUser(): Promise<void> {
   try {
     const { user } = await api.me();
     const cur = getAuthUser();
+    if (getAuthToken() === token) adoptAccountCurrencies(user);
     if (getAuthToken() === token && (cur?.avatarImage !== user.avatarImage || cur?.username !== user.username)) saveAuth(token, { ...cur, ...user });
   } catch { /* bez mreže ili istekla prijava: zadrži postojeće */ }
 }

@@ -1026,3 +1026,35 @@
 
 /* Tipkovnica otvorena na mobitelu: donja traka se skriva da ne prekrije polje za unos */
 .zKbOpen .dTabs{display:none}
+
+/* Odabir valute (račun, grupa) i "Moje valute" u postavkama */
+.zCurBtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:150px;max-width:100%;padding:0 12px;border-radius:14px;border:1px solid var(--line);background:var(--page-bg);color:var(--black);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.zCurBtn b{font-weight:800}
+.zCurBtn span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--gray);font-weight:700;font-size:13px}
+.zCurBtn svg{flex:none;color:var(--gray)}
+.zCurBtn:disabled{opacity:.6;cursor:default}
+.zCurOverlay{z-index:70}
+.zCurSheet{max-height:min(86vh,720px);grid-template-rows:auto auto auto minmax(0,1fr) auto;align-content:start}
+.zCurSheet > small{font-size:13px;line-height:1.4}
+.zCurSearch{flex:none;box-shadow:none;border:1px solid var(--line)}
+.zCurScroll{overflow-y:auto;min-height:120px;margin:0 -6px;padding:0 6px;-webkit-overflow-scrolling:touch}
+.zCurLists{display:grid;gap:10px;padding-bottom:6px}
+.zCurList{list-style:none;margin:0;padding:4px 14px;border-radius:18px;background:var(--panel-bg);box-shadow:var(--shadow-card,none)}
+.zCurList li + li .zCurRow{border-top:1px solid var(--line)}
+.zCurRow{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:6px 0;border:0;background:none;color:var(--black);font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.zCurRow b{width:44px;flex:none;font-weight:800}
+.zCurRow span{flex:1;min-width:0;color:var(--gray);font-weight:600}
+.zCurRow svg{flex:none;color:var(--accent)}
+.zCurRow.on span{color:var(--black)}
+.zCurRow:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+.zCurHead{margin:6px 4px 0}
+.zCurAll{justify-self:start}
+.zCurEmpty{margin:8px 4px}
+.zCurFoot{display:grid;gap:10px;padding-top:4px}
+.zCurFootRow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.zLinkBtn{border:0;background:none;padding:6px 0;color:var(--accent);font:inherit;font-weight:800;cursor:pointer}
+.zErr{margin:0;color:var(--debt);font-weight:700;font-size:13px}
+.zCurNotice{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:var(--tint);color:var(--black);font-size:13px;font-weight:700}
+.zCurNotice span{flex:1}
+.zCurNotice.warn{background:var(--debt-tint);color:var(--debt)}
+.fl .zExpGrid .zCurrency .zCurBtn{min-width:150px}

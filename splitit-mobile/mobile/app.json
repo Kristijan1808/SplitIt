@@ -28,7 +28,8 @@
           "microphonePermission": false
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-font"
     ],
     "icon": "./assets/icon.png",
     "extra": {
