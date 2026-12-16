@@ -160,7 +160,7 @@ export type AdminSubscription = {
 // Bez kose crte na kraju, inače nastaju adrese poput "…ms//guest-session".
 const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
 
-async function responseJson<T>(response: Response): Promise<T> {
+async function responseJson<T>(response: Response, suppressErrorToast = false): Promise<T> {
   if (!response.ok) {
     const messages = translations[getStoredLanguage()];
     const error = await response
@@ -177,10 +177,12 @@ async function responseJson<T>(response: Response): Promise<T> {
     const text = known[raw] ? String(messages[known[raw]]) : raw;
     const code = error.code as string | undefined;
     // Kod 403 prikaži stvarni razlog sa servera (npr. „Ponovno se pridruži grupi kodom i lozinkom.”), a ne općenitu poruku.
-    if (response.status === 403 && !["SUBSCRIPTION_REQUIRED", "SUBSCRIPTION_LIMIT_REACHED"].includes(code ?? "")) {
-      showToast(raw && raw !== "Request failed" && raw !== "Forbidden" ? text : messages.forbiddenAction);
-    } else if (response.status === 401 && response.headers.get("X-SplitIt-Auth") !== "expired") {
-      showToast(messages.unauthorizedMessage);
+    if (!suppressErrorToast) {
+      if (response.status === 403 && !["SUBSCRIPTION_REQUIRED", "SUBSCRIPTION_LIMIT_REACHED"].includes(code ?? "")) {
+        showToast(raw && raw !== "Request failed" && raw !== "Forbidden" ? text : messages.forbiddenAction);
+      } else if (response.status === 401 && response.headers.get("X-SplitIt-Auth") !== "expired") {
+        showToast(messages.unauthorizedMessage);
+      }
     }
     const requestError = new Error(text) as Error & { status: number; code?: string };
     requestError.status = response.status;
@@ -215,7 +217,7 @@ function guestToken() {
 async function request<T>(
   path: string,
   options?: RequestInit,
-  { background = false }: { background?: boolean } = {},
+  { background = false, suppressErrorToast = false }: { background?: boolean; suppressErrorToast?: boolean } = {},
 ): Promise<T> {
   if (!background) startApiLoading();
 
@@ -251,8 +253,9 @@ async function request<T>(
       throw Object.assign(new TypeError(msg[lang] ?? msg.en), { cause: networkError, offline: true });
     }
 
-    if (adoptAuthHeaders(response, token)) showToast(translations[getStoredLanguage()].sessionExpired);
-    const data = await responseJson<T>(response);
+    if (adoptAuthHeaders(response, token) && !suppressErrorToast)
+      showToast(translations[getStoredLanguage()].sessionExpired);
+    const data = await responseJson<T>(response, suppressErrorToast);
     if (slug && options?.method && options.method !== "GET") {
       window.dispatchEvent(
         new CustomEvent("splitit:group-changed-locally", { detail: { slug } }),
@@ -494,7 +497,7 @@ export const api = {
   getHistory: (slug: string) =>
     request<HistoryItem[]>(`/groups/${slug}/history`),
   administration: {
-    checkAccess: () => request<{ ok: boolean }>("/administration"),
+    checkAccess: () => request<{ ok: boolean }>("/administration", undefined, { background: true, suppressErrorToast: true }),
     listOffers: () => request<{ offers: AdminSubscriptionOffer[] }>("/administration/offers"),
     createOffer: (body: { key: string; name: string; scope: AdminSubscriptionScope; description?: string }) =>
       request<{ offer: AdminSubscriptionOffer }>("/administration/offers", { method: "POST", body: JSON.stringify(body) }),

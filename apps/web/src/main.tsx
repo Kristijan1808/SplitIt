@@ -17,6 +17,7 @@ import "./components/ConfirmationModal.css";
 import "./styles/receiptParity.css";
 import { lazyPage, prefetchPages } from "./lazyPages";
 import { ApiLoadingOverlay } from "./components/ApiLoadingOverlay";
+import { AdministrationRouteGuard } from "./components/AdministrationRouteGuard";
 
 const SettingsPage = lazyPage("settings", "SettingsPage");
 const LoginPage = lazyPage("login", "LoginPage");
@@ -52,7 +53,7 @@ const App = () => (
       <Route path="/stats" element={<OverallStatsPage />} />
       <Route path="/g/:slug/stats" element={<GroupStatsPage />} />
       <Route path="/g/:slug/add-expense" element={<GroupAddExpensePage />} />
-      {AdministrationPage && <Route path="/administration/protected" element={<AdministrationPage />} />}
+      {AdministrationPage && <Route path="/administration/protected" element={<AdministrationRouteGuard><AdministrationPage /></AdministrationRouteGuard>} />}
     </Routes></Suspense></AppFrame>
   </BrowserRouter>
 );
