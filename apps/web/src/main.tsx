@@ -17,7 +17,7 @@ import "./components/ConfirmationModal.css";
 import "./styles/receiptParity.css";
 import { lazyPage, prefetchPages } from "./lazyPages";
 import { ApiLoadingOverlay } from "./components/ApiLoadingOverlay";
-import { AdministrationRouteGuard } from "./components/AdministrationRouteGuard";
+import { AdministrationRouteGuard } from "./administration/AdministrationRouteGuard";
 
 const SettingsPage = lazyPage("settings", "SettingsPage");
 const LoginPage = lazyPage("login", "LoginPage");
@@ -30,8 +30,18 @@ const GroupPage = lazyPage("group", "GroupPage");
 const GroupAddExpensePage = lazyPage("addExpense", "GroupAddExpensePage");
 const OverallStatsPage = lazyPage("stats", "OverallStatsPage");
 const GroupStatsPage = lazyPage("stats", "GroupStatsPage");
-const AdministrationPage = import.meta.env.VITE_ENABLE_ADMINISTRATION === "true"
-  ? lazy(() => import("./pages/AdministrationPage").then(({ AdministrationPage: Page }) => ({ default: Page })))
+const administrationEnabled = import.meta.env.VITE_ENABLE_ADMINISTRATION === "true";
+const AdministrationLayout = administrationEnabled
+  ? lazy(() => import("./administration/AdministrationLayout").then(({ AdministrationLayout: Page }) => ({ default: Page })))
+  : null;
+const AdministrationUsersPage = administrationEnabled
+  ? lazy(() => import("./administration/AdministrationUsersPage").then(({ AdministrationUsersPage: Page }) => ({ default: Page })))
+  : null;
+const AdministrationGroupsPage = administrationEnabled
+  ? lazy(() => import("./administration/AdministrationGroupsPage").then(({ AdministrationGroupsPage: Page }) => ({ default: Page })))
+  : null;
+const AdministrationSubscriptionsPage = administrationEnabled
+  ? lazy(() => import("./administration/AdministrationSubscriptionsPage").then(({ AdministrationSubscriptionsPage: Page }) => ({ default: Page })))
   : null;
 prefetchPages();
 
@@ -53,7 +63,13 @@ const App = () => (
       <Route path="/stats" element={<OverallStatsPage />} />
       <Route path="/g/:slug/stats" element={<GroupStatsPage />} />
       <Route path="/g/:slug/add-expense" element={<GroupAddExpensePage />} />
-      {AdministrationPage && <Route path="/administration/protected" element={<AdministrationRouteGuard><AdministrationPage /></AdministrationRouteGuard>} />}
+      {AdministrationLayout && AdministrationUsersPage && AdministrationGroupsPage && AdministrationSubscriptionsPage && (
+        <Route path="/administration/protected" element={<AdministrationRouteGuard><AdministrationLayout /></AdministrationRouteGuard>}>
+          <Route index element={<AdministrationSubscriptionsPage />} />
+          <Route path="users" element={<AdministrationUsersPage />} />
+          <Route path="groups" element={<AdministrationGroupsPage />} />
+        </Route>
+      )}
     </Routes></Suspense></AppFrame>
   </BrowserRouter>
 );

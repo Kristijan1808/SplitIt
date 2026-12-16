@@ -1,46 +1,47 @@
-.administrationPage{display:grid;gap:16px;max-width:1100px}
+.administrationPage{display:grid;gap:16px;max-width:1160px}
+.fl .page.administrationPage{max-width:1160px}
 .administrationHeader{display:flex;justify-content:space-between;align-items:flex-start;gap:20px}
+.administrationHeader h1{margin:0}
 .administrationHeader .zMuted{margin:4px 0}
-.administrationCard{padding:22px}
-.administrationCard h2{margin:0 0 16px;font-size:19px}
-.administrationForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end}
-.administrationForm label,.administrationInlineForm label{display:grid;gap:6px;color:var(--black);font-size:13px;font-weight:700}
-.administrationPage input,.administrationPage select,.administrationPage textarea{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-bg);color:var(--black);font:inherit}
-.administrationPage input[type=checkbox]{width:20px;min-height:20px;padding:0;accent-color:var(--accent)}
-.administrationPage textarea{min-height:76px;resize:vertical}
-.administrationWideField{grid-column:1/-1}
-.administrationPage .primaryButton,.administrationPage .secondaryButton,.administrationPage .dangerButton{min-height:44px;padding:10px 15px;border:0;border-radius:11px;font:700 14px/1.3 system-ui;cursor:pointer}
-.administrationPage .primaryButton{background:var(--accent);color:var(--on-accent)}
-.administrationPage .secondaryButton{background:var(--tint);color:var(--accent)}
-.administrationPage .dangerButton{background:var(--danger,#b42318);color:#fff}
+.administrationNav{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:4px}
+.administrationNavLink{display:inline-flex;align-items:center;min-height:42px;padding:8px 14px;border:1px solid var(--line);border-radius:11px;background:var(--panel-bg);color:var(--gray);font-weight:700;text-decoration:none}
+.administrationNavLink.isActive{border-color:var(--accent);background:var(--tint);color:var(--accent)}
+.administrationContent{display:grid;gap:16px}
+.administrationCard{min-width:0;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--panel-bg)}
+.administrationSectionHeading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}
+.administrationSectionHeading h2{margin:0 0 4px;font-size:19px}
+.administrationSectionHeading .zMuted{margin:0}
+.administrationSearch{display:flex;align-items:end;gap:10px;margin-bottom:16px}
+.administrationSearch label{display:grid;flex:1;gap:6px;color:var(--black);font-size:13px;font-weight:700}
+.administrationSearch input{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--page-bg);color:var(--black);font:inherit}
+.administrationPage .secondaryButton{min-height:44px;padding:10px 15px;border:0;border-radius:11px;background:var(--tint);color:var(--accent);font:700 14px/1.3 system-ui;cursor:pointer}
 .administrationPage button:disabled{opacity:.48;cursor:not-allowed}
-.administrationOfferList{display:grid;gap:12px}
-.administrationOffer{padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--page-bg)}
-.administrationOfferHeading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
-.administrationOfferHeading h3{margin:0;font-size:16px}
-.administrationOfferHeading p{margin:5px 0 0}
-.administrationPriceList{display:grid;gap:6px;margin:12px 0;padding:0;list-style:none}
-.administrationPriceList li{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:8px;background:var(--panel-bg);font-size:13px}
-.administrationPriceList small,.administrationTable small{display:block;color:var(--gray);font-size:11px}
-.administrationInlineForm{display:grid;grid-template-columns:1fr .65fr .8fr auto;gap:10px;align-items:end;margin-top:12px}
-.administrationInlineForm input{min-height:40px}
-.administrationTargets{display:grid;gap:5px;grid-column:1/-1}
-.administrationTargets button{display:flex;justify-content:space-between;gap:12px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--panel-bg);color:var(--black);text-align:left;cursor:pointer}
-.administrationTargets small{color:var(--gray)}
-.administrationSelectedTarget{grid-column:1/-1;margin:0;color:var(--accent);font-weight:700}
 .administrationTableWrap{overflow:auto}
 .administrationTable{width:100%;border-collapse:collapse;font-size:13px}
 .administrationTable th,.administrationTable td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .administrationTable th{color:var(--gray);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
-.administrationAuditDetails{max-width:360px;overflow-wrap:anywhere;font-family:monospace;font-size:11px}
-.administrationNotice{margin:0;padding:12px;border-radius:10px;background:var(--tint);color:var(--accent);font-weight:700}
-.administrationLoading{position:fixed;right:20px;bottom:20px;padding:10px 14px;border-radius:10px;background:var(--panel-bg);box-shadow:var(--shadow-card);color:var(--gray);font-size:13px}
+.administrationTable small{display:block;color:var(--gray);font-size:11px}
+.administrationBadge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:var(--page-bg);color:var(--gray);font-size:11px;font-weight:700;white-space:nowrap}
+.administrationBadge.isActive{background:var(--tint);color:var(--accent)}
+.administrationOfferList{display:grid;gap:12px}
+.administrationOffer{padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--page-bg)}
+.administrationOfferHeading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.administrationOfferHeading h3{margin:0;font-size:16px}
+.administrationOfferHeading p{margin:5px 0}
+.administrationOffer h4{margin:16px 0 8px;font-size:13px}
+.administrationOffer .zMuted{color:var(--gray)}
+.administrationPriceList,.administrationCapabilityList{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.administrationPriceList li,.administrationCapabilityList li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 10px;border-radius:8px;background:var(--panel-bg);font-size:13px}
+.administrationCapabilityList li{align-items:flex-start}
+.administrationCapabilityList li span{color:var(--gray);text-align:right}
+.administrationLoadingText{margin:12px 0 0;color:var(--gray);font-size:13px}
+.administrationLoadMore{margin-top:14px}
+.administrationPage .toastError{overflow-wrap:anywhere}
 @media(max-width:700px){
- .administrationHeader{flex-direction:column}
- .administrationForm{grid-template-columns:1fr}
- .administrationWideField{grid-column:auto}
- .administrationInlineForm{grid-template-columns:1fr 1fr}
- .administrationInlineForm .primaryButton{grid-column:1/-1}
- .administrationCard{padding:16px}
- .administrationTable{min-width:680px}
+ .administrationCard{padding:15px}
+ .administrationSearch{align-items:stretch;flex-direction:column}
+ .administrationSearch .secondaryButton{align-self:flex-start}
+ .administrationTable{min-width:620px}
+ .administrationCapabilityList li{flex-direction:column;gap:4px}
+ .administrationCapabilityList li span{text-align:left}
 }

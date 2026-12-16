@@ -257,14 +257,23 @@ export class AdministrationService {
   searchUsers = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const query = String(req.query.q ?? "").trim();
-      if (query.length < 2) return res.json({ users: [] });
+      const limit = pageLimit(req.query.limit);
+      const cursor = typeof req.query.cursor === "string" ? req.query.cursor : "";
       const users = await prisma.user.findMany({
-        where: { OR: [{ username: { contains: query, mode: "insensitive" } }, { email: { contains: query, mode: "insensitive" } }] },
-        select: { id: true, username: true, email: true },
-        orderBy: { username: "asc" },
-        take: 10,
+        where: query ? {
+          OR: [
+            { username: { contains: query, mode: "insensitive" } },
+            { email: { contains: query, mode: "insensitive" } },
+          ],
+        } : {},
+        select: { id: true, username: true, email: true, isAdmin: true, createdAt: true },
+        orderBy: [{ username: "asc" }, { id: "asc" }],
+        take: limit + 1,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
-      return res.json({ users });
+      const hasMore = users.length > limit;
+      const page = users.slice(0, limit);
+      return res.json({ users: page, nextCursor: hasMore ? page.at(-1)?.id ?? null : null });
     } catch (error) {
       next(error);
     }
@@ -273,14 +282,32 @@ export class AdministrationService {
   searchGroups = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const query = String(req.query.q ?? "").trim();
-      if (query.length < 2) return res.json({ groups: [] });
+      const limit = pageLimit(req.query.limit);
+      const cursor = typeof req.query.cursor === "string" ? req.query.cursor : "";
       const groups = await prisma.group.findMany({
-        where: { OR: [{ name: { contains: query, mode: "insensitive" } }, { slug: { contains: query, mode: "insensitive" } }] },
-        select: { id: true, name: true, slug: true },
-        orderBy: { name: "asc" },
-        take: 10,
+        where: query ? {
+          OR: [
+            { name: { contains: query, mode: "insensitive" } },
+            { slug: { contains: query, mode: "insensitive" } },
+          ],
+        } : {},
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          accessType: true,
+          locked: true,
+          archived: true,
+          createdAt: true,
+          owner: { select: { id: true, username: true } },
+        },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        take: limit + 1,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
-      return res.json({ groups });
+      const hasMore = groups.length > limit;
+      const page = groups.slice(0, limit);
+      return res.json({ groups: page, nextCursor: hasMore ? page.at(-1)?.id ?? null : null });
     } catch (error) {
       next(error);
     }
@@ -288,9 +315,12 @@ export class AdministrationService {
 
   listSubscriptions = async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const limit = pageLimit(req.query.limit);
+      const cursor = typeof req.query.cursor === "string" ? req.query.cursor : "";
       const subscriptions = await prisma.subscription.findMany({
-        orderBy: { createdAt: "desc" },
-        take: pageLimit(req.query.limit),
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: limit + 1,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         include: {
           price: { include: { offer: { select: { id: true, key: true, name: true, scope: true } } } },
           user: { select: { id: true, username: true, email: true } },
@@ -299,7 +329,9 @@ export class AdministrationService {
           actionCounters: { select: { action: true, totalRequests: true, dailyRequests: true, weeklyRequests: true, monthlyRequests: true } },
         },
       });
-      return res.json({ subscriptions });
+      const hasMore = subscriptions.length > limit;
+      const page = subscriptions.slice(0, limit);
+      return res.json({ subscriptions: page, nextCursor: hasMore ? page.at(-1)?.id ?? null : null });
     } catch (error) {
       next(error);
     }

@@ -51,6 +51,25 @@ npm run db:generate
 npm run db:migrate
 ```
 
+## Optional: create an administrator
+
+After applying migrations, run the one-time bootstrap script from PowerShell. It creates `splitItAdmin_super` with the supplied password, or promotes an existing matching account without changing its credentials. The default email is `splititadmin_super@splitit.local`; override it with `SPLITIT_ADMIN_BOOTSTRAP_EMAIL` if needed.
+
+```powershell
+$securePassword = Read-Host "Initial admin password" -AsSecureString
+$credential = New-Object System.Net.NetworkCredential("", $securePassword)
+try {
+  $env:SPLITIT_ADMIN_BOOTSTRAP_PASSWORD = $credential.Password
+  npm run admin:create -w @splitit/api
+} finally {
+  Remove-Item Env:\SPLITIT_ADMIN_BOOTSTRAP_PASSWORD -ErrorAction SilentlyContinue
+  $securePassword.Dispose()
+  $credential = $null
+}
+```
+
+The script validates the password with the same registration rules and stores only a bcrypt hash. It does not put credentials in a migration or source file. To include the administration pages in a web build, set `VITE_ENABLE_ADMINISTRATION=true` in `apps/web/.env`.
+
 ## 5. Run
 
 ```bash

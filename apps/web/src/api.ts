@@ -156,9 +156,33 @@ export type AdminSubscription = {
     monthlyRequests: number;
   }>;
 };
+export type AdminUserRecord = {
+  id: string;
+  username: string;
+  email: string | null;
+  isAdmin: boolean;
+  createdAt: string;
+};
+export type AdminGroupRecord = {
+  id: string;
+  name: string;
+  slug: string;
+  accessType: string;
+  locked: boolean;
+  archived: boolean;
+  createdAt: string;
+  owner: { id: string; username: string } | null;
+};
 
 // Bez kose crte na kraju, inače nastaju adrese poput "…ms//guest-session".
 const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
+const administrationQuery = (params?: { q?: string; cursor?: string }) => {
+  const search = new URLSearchParams();
+  if (params?.q) search.set("q", params.q);
+  if (params?.cursor) search.set("cursor", params.cursor);
+  const query = search.toString();
+  return query ? `?${query}` : "";
+};
 
 async function responseJson<T>(response: Response, suppressErrorToast = false): Promise<T> {
   if (!response.ok) {
@@ -499,31 +523,12 @@ export const api = {
   administration: {
     checkAccess: () => request<{ ok: boolean }>("/administration", undefined, { background: true, suppressErrorToast: true }),
     listOffers: () => request<{ offers: AdminSubscriptionOffer[] }>("/administration/offers"),
-    createOffer: (body: { key: string; name: string; scope: AdminSubscriptionScope; description?: string }) =>
-      request<{ offer: AdminSubscriptionOffer }>("/administration/offers", { method: "POST", body: JSON.stringify(body) }),
-    updateOffer: (id: string, body: { name?: string; description?: string | null; active?: boolean }) =>
-      request<{ offer: AdminSubscriptionOffer }>(`/administration/offers/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
-    updateOfferCapability: (id: string, body: {
-      action: SubscriptionActionName;
-      enabled: boolean;
-      dailyLimit: number | null;
-      weeklyLimit: number | null;
-      monthlyLimit: number | null;
-    }) => request<{ capability: AdminSubscriptionCapability | null }>(
-      `/administration/offers/${encodeURIComponent(id)}/capability`,
-      { method: "PUT", body: JSON.stringify(body) },
-    ),
-    createPrice: (offerId: string, body: { amount: number; currency: string; durationDays: number }) =>
-      request<{ price: AdminSubscriptionPrice }>(`/administration/offers/${encodeURIComponent(offerId)}/prices`, { method: "POST", body: JSON.stringify(body) }),
-    searchUsers: (query: string) =>
-      request<{ users: Array<{ id: string; username: string; email: string | null }> }>(`/administration/users?q=${encodeURIComponent(query)}`),
-    searchGroups: (query: string) =>
-      request<{ groups: Array<{ id: string; name: string; slug: string }> }>(`/administration/groups?q=${encodeURIComponent(query)}`),
-    listSubscriptions: () => request<{ subscriptions: AdminSubscription[] }>("/administration/subscriptions"),
-    grantSubscription: (body: { priceId: string; targetId: string }) =>
-      request<{ subscription: AdminSubscription }>("/administration/subscriptions", { method: "POST", body: JSON.stringify(body) }),
-    revokeSubscription: (id: string) =>
-      request<{ subscription: AdminSubscription }>(`/administration/subscriptions/${encodeURIComponent(id)}/revoke`, { method: "POST" }),
+    listUsers: (params?: { q?: string; cursor?: string }) =>
+      request<{ users: AdminUserRecord[]; nextCursor: string | null }>(`/administration/users${administrationQuery(params)}`),
+    listGroups: (params?: { q?: string; cursor?: string }) =>
+      request<{ groups: AdminGroupRecord[]; nextCursor: string | null }>(`/administration/groups${administrationQuery(params)}`),
+    listSubscriptions: (params?: { cursor?: string }) =>
+      request<{ subscriptions: AdminSubscription[]; nextCursor: string | null }>(`/administration/subscriptions${administrationQuery(params)}`),
     listAudit: () => request<{ logs: Array<{
       id: string; action: string; details: unknown; createdAt: string;
       actor: { username: string } | null;
