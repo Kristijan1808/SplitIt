@@ -53,7 +53,7 @@ npm run db:migrate
 
 ## Optional: create an administrator
 
-After applying migrations, run the one-time bootstrap script from PowerShell. It creates `splitItAdmin_super` with the supplied password, or promotes an existing matching account without changing its credentials. The default email is `splititadmin_super@splitit.local`; override it with `SPLITIT_ADMIN_BOOTSTRAP_EMAIL` if needed.
+After applying migrations, run the bootstrap script from PowerShell. It creates `splitItAdmin_super` with the supplied password, or resets the password and ensures admin access for an existing matching account. An existing account's email is left unchanged. The default email for a new account is `splititadmin_super@splitit.local`; override it with `SPLITIT_ADMIN_BOOTSTRAP_EMAIL` if needed.
 
 ```powershell
 $securePassword = Read-Host "Initial admin password" -AsSecureString

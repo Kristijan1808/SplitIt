@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { registerSchema } from "../src/schemas/schemas.js";
 import { normalizeUsername, prisma } from "../src/core.js";
 
-async function createOrPromoteAdmin() {
+async function createOrResetAdmin() {
   const rawPassword = process.env.SPLITIT_ADMIN_BOOTSTRAP_PASSWORD;
   if (!rawPassword) {
     throw new Error("Set SPLITIT_ADMIN_BOOTSTRAP_PASSWORD before running this script.");
@@ -17,18 +17,15 @@ async function createOrPromoteAdmin() {
     password: rawPassword,
     repeatPassword: rawPassword,
   });
+  const passwordHash = await bcrypt.hash(input.password, 12);
 
   const existingUser = await prisma.user.findUnique({ where: { username: input.username } });
   if (existingUser) {
-    if (!existingUser.isAdmin) {
-      await prisma.user.update({
-        where: { id: existingUser.id },
-        data: { isAdmin: true },
-      });
-      console.info(`Promoted existing account "${existingUser.username}" to admin. Its password and email were not changed.`);
-    } else {
-      console.info(`Account "${existingUser.username}" is already an admin. No changes were made.`);
-    }
+    await prisma.user.update({
+      where: { id: existingUser.id },
+      data: { passwordHash, isAdmin: true },
+    });
+    console.info(`Updated password and admin access for "${existingUser.username}". Its email was not changed.`);
     return;
   }
 
@@ -40,7 +37,6 @@ async function createOrPromoteAdmin() {
     throw new Error("The configured admin email is already in use; set SPLITIT_ADMIN_BOOTSTRAP_EMAIL to a different address.");
   }
 
-  const passwordHash = await bcrypt.hash(input.password, 12);
   const user = await prisma.user.create({
     data: {
       username: input.username,
@@ -53,7 +49,7 @@ async function createOrPromoteAdmin() {
   console.info(`Created admin account "${user.username}" (${user.email}).`);
 }
 
-createOrPromoteAdmin()
+createOrResetAdmin()
   .catch((error: unknown) => {
     console.error("Admin bootstrap failed:", error);
     process.exitCode = 1;
