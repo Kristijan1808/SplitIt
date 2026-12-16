@@ -1,3 +1,4 @@
+import { expenseNet } from "../statsMath";
 import {BillReveal} from "../components/BillReveal";
 import {GroupAdminTools,groupSettingsCopy} from "../components/GroupAdminTools";
 import {avInner} from "../components/PersonAv";
@@ -1085,14 +1086,9 @@ export const GroupPage = () => {
                         const lk = (d: Date) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); const todayKey = lk(new Date()), yKey = lk(new Date(Date.now() - 864e5));
                         const dayLabel = day === todayKey ? t("today") : day === yKey ? t("yesterday") : new Date(day + "T12:00:00").toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
                         const expanded = expandedExpenses.has(expense.id);
-                        const currentPayerTotal = expense.payers
-                          .filter((payer) => payer.personId === currentParticipantId)
-                          .reduce((sum, payer) => sum + Number(payer.amount), 0);
-                        const currentShare = expense.shares.find(
-                          (share) => share.personId === currentParticipantId,
-                        )?.amount ?? 0;
-                        const currentNet = currentPayerTotal - Number(currentShare);
-                        const currentInvolved = currentPayerTotal > 0 || Number(currentShare) > 0;
+                        const rowNet = currentParticipantId ? expenseNet(expense, currentParticipantId) : null;
+                        const currentNet = rowNet?.net ?? 0;
+                        const currentInvolved = !!rowNet?.involved;
                         return (
                           <Fragment key={expense.id}>{newDay && <h3 className="zDayHead">{dayLabel}</h3>}
                           <div className={"zExp" + (isDesk && claimId === expense.id ? " sel" : "")}>
@@ -1105,7 +1101,7 @@ export const GroupPage = () => {
                               </span>
                               <span className="zExpRight">
                                 <b>{fmtMoney(Number(expense.totalAmount || 0))}</b>
-                                {currentParticipant && <small className={!currentInvolved ? "muted" : currentNet > 0 ? "pos" : currentNet < 0 ? "neg" : "muted"}>{!currentInvolved ? t("expenseNotInvolved") : currentNet > 0 ? `${t("expenseYouLentShort")} ${fmtMoney(currentNet)}` : currentNet < 0 ? `${t("expenseYouOweShort")} ${fmtMoney(Math.abs(currentNet))}` : t("expenseSettled")}</small>}
+                                {currentParticipant && rowNet && <small className={!currentInvolved ? "muted" : currentNet > 0 ? "pos" : currentNet < 0 ? "neg" : "muted"}>{!currentInvolved ? t("expenseNotInvolved") : currentNet > 0 ? `${t("expenseYouLentShort")} ${fmtMoney(currentNet)}` : currentNet < 0 ? `${t("expenseYouOweShort")} ${fmtMoney(Math.abs(currentNet))}` : t("expenseSettled")}</small>}
                               </span>
                             </button>
                             {expense.canManage && (

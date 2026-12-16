@@ -1,3 +1,4 @@
+import { expenseNet } from "./statsMath";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { View, Pressable, RefreshControl, Share, Platform, useWindowDimensions } from "react-native";
 import { ScrollView } from "./keyboard";
@@ -80,8 +81,7 @@ export function GroupScreen({ data, tab, setTab, run, refresh, participantId, gu
     </Pressable>
   );
   const expenseRow = (e: Expense) => {
-    const paid = e.payers.filter((p) => p.personId === participantId).reduce((a, p) => a + Number(p.amount), 0);
-    const share = Number(e.shares.find((s) => s.personId === participantId)?.amount ?? 0), net = paid - share, involved = paid > 0 || share > 0;
+    const row = participantId ? expenseNet(e, participantId) : null, net = row?.net ?? 0, involved = !!row?.involved;
     const cat = (e.category || "other") as Category;
     const note = !involved ? wt(t, "expenseNotInvolved") : net > 0.004 ? `${wt(t, "expenseYouLentShort")} ${money(net)}` : net < -0.004 ? `${wt(t, "expenseYouOweShort")} ${money(-net)}` : wt(t, "expenseSettled");
     const time = new Date(e.createdAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
@@ -102,7 +102,7 @@ export function GroupScreen({ data, tab, setTab, run, refresh, participantId, gu
           </View>
           <View style={{ alignItems: "flex-end", gap: 2 }}>
             <Txt bold style={{ fontWeight: "800" }}>{money(Number(e.totalAmount))}</Txt>
-            {me && <Text style={{ fontSize: 12, fontWeight: "700", color: !involved ? c.muted : net > 0.004 ? c.success : net < -0.004 ? c.debt : c.muted }}>{note}</Text>}
+            {me && row && <Text style={{ fontSize: 12, fontWeight: "700", color: !involved ? c.muted : net > 0.004 ? c.success : net < -0.004 ? c.debt : c.muted }}>{note}</Text>}
           </View>
         </Pressable>
         {e.canManage && (

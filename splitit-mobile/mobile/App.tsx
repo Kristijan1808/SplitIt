@@ -1,3 +1,4 @@
+import { adoptAccountCurrencies, setCurrencyScope } from "./src/currencyPrefs";
 import {HomeDash} from "./src/HomeDash";
 import { BottomTabs } from "./src/BottomTabs";
 import { QuickAdd, type QuickKind } from "./src/QuickAdd";
@@ -328,6 +329,7 @@ function Main() {
       setDeviceScope(a?.user.id || "guest");
       setLegacyCredential(a?.token);
       scope.current = a?.user.id || "guest";
+      void setCurrencyScope(a?.user.id);
       setSession(a);
       // Starije verzije su grupe prijavljenog računa držale u zasebnom popisu ("groups.<račun>"):
       // spoje se u jedan popis s oznakom računa (stari popisi se ne brišu), a provjera servera
@@ -410,7 +412,7 @@ function Main() {
     let live = true;
     if (!session) { setMyAvatar(null); return; }
     void storage.read<string | null>("avatar." + session.user.id, null).then((a) => { if (live && a) setMyAvatar(a); });
-    api.me().then(async (r) => { if (!live) return; setMyAvatar(r.user.avatarImage ?? null); await storage.write("avatar." + session.user.id, r.user.avatarImage ?? null); }).catch(() => {});
+    api.me().then(async (r) => { if (!live) return; adoptAccountCurrencies(session.user.id, r.user.preferredCurrencies); setMyAvatar(r.user.avatarImage ?? null); await storage.write("avatar." + session.user.id, r.user.avatarImage ?? null); }).catch(() => {});
     return () => { live = false; };
   }, [session?.user.id, screen === "settings"]);
   // Klizna prijava: spremi obnovljeni token; ako je prijava istekla, odjavi kao na webu.
@@ -437,6 +439,7 @@ function Main() {
     await storage.setSession(next);
     setLegacyCredential(next?.token);
     scope.current = next?.user.id || "guest";
+    void setCurrencyScope(next?.user.id);
     setDeviceScope(scope.current);
     setParticipant(undefined);
     setData(null);
@@ -987,6 +990,7 @@ function Main() {
         {ready && !busy && !quick && screen === "home" && <Tour key="home" id="home" scroll="home" lang={locale} />}
         {ready && !busy && !quick && screen === "home" && <Tour key="todo" id="todo" scroll="home" after="home" lang={locale} />}
         {ready && !busy && !quick && screen === "group" && data && !needsIdentity && <Tour key="group" id="group" scroll="group" lang={locale} />}
+        {ready && !busy && !quick && screen === "settings" && <Tour key="settings" id="settings" scroll="settings" lang={locale} />}
         {ready && !quick && screen === "expense" && <Tour key={"bill" + editorKey} id="bill" scroll="bill" lang={locale} />}
         {ready && !quick && screen === "expense" && <Tour key={"billItems" + editorKey} id="billItems" scroll="bill" after="bill" lang={locale} />}
         {/* Ekrani bez donje trake (dobrodošlica, unos računa, "Tko ste vi?"…): razmak iznad Android/iOS navigacije. */}

@@ -1,12 +1,12 @@
 import {ask} from "./WorkflowPanels";
 import {queueExpense} from "./outbox";
 import { Platform, useWindowDimensions } from "react-native";
-import {CurrencyPicker} from "./CurrencyPicker";
+import {CurrencyPicker, loadCurrencies} from "./CurrencyPicker";
 import {inferCategory,stepQuantity,normalizedQuantity,itemSplitMode} from "./domain.mjs";
 import {categories,categoryIcon,currencySymbol} from "./catalog";
 import {requestKey,customAllocation} from "./domain.mjs";
 import React, { useState, useEffect, useRef } from "react";
-import { Alert, View, Pressable, Modal } from "react-native";
+import { View, Pressable, Modal } from "react-native";
 import { ScrollView } from "./keyboard";
 import { Text, TextInput } from "./font";
 import * as ImagePicker from "expo-image-picker";
@@ -22,6 +22,7 @@ import { Av, Sheet, DayHead } from "./GroupParts";
 import { wt } from "./webStrings";
 import { useTourRef, useTourScroll } from "./Tour";
 import { cents, validateBill, prepareBillItems, splitCents } from "./domain.mjs";
+import { mergeScannedItems } from "./billMerge.mjs";
 import type { Group, Expense } from "./types";
 type Item = {
   originalLineTotal?:string;
@@ -68,6 +69,9 @@ export function ExpenseEditor({
   const [picker,setPicker]=useState<"category"|"currency"|null>(null);
   const baseCurrency=group.currency||"EUR";
   const [currency,setCurrency]=useState(baseCurrency);
+  // Valuta prepoznata na skeniranom računu mijenja valutu samo ako je korisnik nije sam odabrao.
+  const [currencyTouched,setCurrencyTouched]=useState(false);
+  const [currencyNotice,setCurrencyNotice]=useState<{kind:"changed"|"keep"|"mismatch";code:string;previous:string}|null>(null);
   const [quote,setQuote]=useState<FxQuote|null>(null);
   const [rateError,setRateError]=useState("");
   const [rateLoading,setRateLoading]=useState(false);
@@ -85,6 +89,9 @@ export function ExpenseEditor({
   // "Ovo je moje": autor može odmah označiti svoje stavke i kad se račun ne dijeli odmah (kao web).
   const [mine,setMine]=useState<Record<string,number>>({});
   const [payerOpen,setPayerOpen]=useState(false);
+  // Broj skeniranih računa i stavke prije zadnjeg skena (za "Pokušaj ponovno").
+  const [scanCount,setScanCount]=useState(0);
+  const scanBase=useRef<Item[]>([]);
   const [showPeople,setShowPeople]=useState(false);
   const [items, setItems] = useState<Item[]>(() =>
     source
@@ -223,39 +230,34 @@ export function ExpenseEditor({
         throw new Error(
           t("Nisu pronađene stavke računa.", "No receipt items found."),
         );
+      // Valuta s računa: novi račun u drugoj valuti ne spaja se s već skeniranim stavkama.
+      const detected = bill.currency ?? null;
+      const earlier = retry ? Math.max(0, scanCount - 1) : scanCount;
+      if (detected && detected !== currency) {
+        if (earlier > 0) { setCurrencyNotice({ kind: "mismatch", code: detected, previous: currency }); return; }
+        const known = (await loadCurrencies().catch(() => [])).some((x) => x.code === detected);
+        if (!currencyTouched && known && !group.locked && !expense) { setCurrency(detected); setQuote(null); setCurrencyNotice({ kind: "changed", code: detected, previous: currency }); }
+        else setCurrencyNotice({ kind: "keep", code: detected, previous: currency });
+      } else setCurrencyNotice(null);
       setMode("items");
       setScanPreview(true);
-      setItems(
-        bill.items.map((x) => ({
-          key: key(),
-          name: x.name,
-          price: Number(x.unitPrice ?? x.price / (x.quantity ?? 1)).toFixed(2),
-          quantity: x.quantity ?? 1,
-          originalLineTotal: Number(x.price).toFixed(2),
-          splitMode: itemSplitMode(x.quantity ?? 1),
-          ids: group.people.map((p) => p.id),
-        })),
-      );
+      const scanned: Item[] = bill.items.map((x) => ({
+        key: key(),
+        name: x.name,
+        price: Number(x.unitPrice ?? x.price / (x.quantity ?? 1)).toFixed(2),
+        quantity: x.quantity ?? 1,
+        originalLineTotal: Number(x.price).toFixed(2),
+        splitMode: itemSplitMode(x.quantity ?? 1),
+        ids: group.people.map((p) => p.id),
+      }));
+      // Novi račun se pridodaje: iste stavke (naziv + cijena) dobivaju veću količinu, ostale se dodaju.
+      // Ponovno čitanje istog računa kreće od stavki prije njegovog prvog čitanja.
+      if (retry) setItems(mergeScannedItems(scanBase.current, scanned));
+      else { setItems((current) => { scanBase.current = current; return mergeScannedItems(current, scanned); }); setScanCount((n) => n + 1); }
     });
   }
   function chooseScan(camera: boolean) {
-    if (Platform.OS === "web" && items.some((i) => i.name || i.price)) {
-      if (window.confirm(t("Skenirani račun zamijenit će unesene stavke. Nastaviti?", "Replace entered items with scanned receipt?"))) void scan(camera);
-      return;
-    }
-    if (items.some((i) => i.name || i.price))
-      Alert.alert(
-        t("Zamijeniti stavke?", "Replace items?"),
-        t(
-          "Skenirani račun zamijenit će unesene stavke.",
-          "The scanned receipt will replace entered items.",
-        ),
-        [
-          { text: t("Odustani", "Cancel"), style: "cancel" },
-          { text: t("Nastavi", "Continue"), onPress: () => void scan(camera) },
-        ],
-      );
-    else void scan(camera);
+    void scan(camera);
   }
   async function save() {
     await run(async()=>{
@@ -398,10 +400,15 @@ export function ExpenseEditor({
   </>);
   const scanBlock=!expense&&(<View ref={tourRef("bill.scan")} collapsable={false} style={{backgroundColor:c.tint,borderRadius:22,padding:14,gap:10}}>
     <View style={{flexDirection:"row",gap:10}}>
-      <View style={{flex:1}}><BigButton white label={useBusy?wt(t,"readingBill"):wt(t,"scanShort")} icon={<Camera size={18} color={c.accent}/>} onPress={()=>chooseScan(true)}/></View>
-      <View style={{flex:1}}><BigButton white label={wt(t,"uploadBillImage")} icon={<ImagePlus size={18} color={c.accent}/>} onPress={()=>chooseScan(false)}/></View>
+      <View style={{flex:1}}><BigButton white label={useBusy?wt(t,"readingBill"):wt(t,scanCount?"scanAnother":"scanShort")} icon={<Camera size={18} color={c.accent}/>} onPress={()=>chooseScan(true)}/></View>
+      <View style={{flex:1}}><BigButton white label={wt(t,scanCount?"uploadAnother":"uploadBillImage")} icon={<ImagePlus size={18} color={c.accent}/>} onPress={()=>chooseScan(false)}/></View>
     </View>
-    {!!photo&&<BigButton white label={wt(t,"retryBillParse")} icon={<RefreshCw size={18} color={c.accent}/>} onPress={()=>ask(t("Ponoviti učitavanje?","Read again?"),t("Zamijenit će se unesene stavke.","This will replace the entered items."),()=>void scan(false,photo))}/>}
+    {scanCount>0&&<Txt muted size={12}>{wt(t,"scannedBills").replace("{n}",String(scanCount))}</Txt>}
+    {currencyNotice&&<View accessibilityLiveRegion="polite" style={{flexDirection:"row",alignItems:"center",gap:10,borderRadius:14,paddingVertical:10,paddingHorizontal:12,backgroundColor:currencyNotice.kind==="changed"?c.tint:c.dangerTint}}>
+      <Txt bold size={13} style={{flex:1,color:currencyNotice.kind==="changed"?c.ink:c.danger}}>{wt(t,currencyNotice.kind==="changed"?"currencyDetected":currencyNotice.kind==="keep"?"currencyDetectedKeep":"scanCurrencyMismatch").replace("{c}",currencyNotice.code).replace("{sel}",currencyNotice.previous)}</Txt>
+      {currencyNotice.kind==="changed"&&<Pressable accessibilityRole="button" onPress={()=>{setCurrency(currencyNotice.previous);setQuote(null);setCurrencyTouched(true);setCurrencyNotice(null)}} style={{paddingVertical:6}}><Txt bold style={{color:c.accent}}>{wt(t,"currencyUndo")}</Txt></Pressable>}
+    </View>}
+    {!!photo&&<BigButton white label={wt(t,"retryBillParse")} icon={<RefreshCw size={18} color={c.accent}/>} onPress={()=>ask(t("Ponoviti učitavanje?","Read again?"),t("Zadnji račun pročitat će se ponovno, ostale stavke ostaju.","The last receipt will be read again; other items stay."),()=>void scan(false,photo))}/>}
   </View>);
   const itemsBlock=(<>
     <DayHead first>{wt(t,"billItems")}</DayHead>
@@ -555,7 +562,7 @@ export function ExpenseEditor({
         {categories.map(x=><Pressable key={x.id} accessibilityRole="button" onPress={()=>{setCategory(x.id);setManualCategory(true);setPicker(null)}} style={{flexDirection:"row",alignItems:"center",gap:12,minHeight:52,paddingHorizontal:10,borderRadius:14,backgroundColor:manualCategory&&category===x.id?c.tint:"transparent"}}>
           <CategoryIcon category={x.id}/><Txt style={{flex:1}}>{t(x.hr,x.en)}</Txt>{manualCategory&&category===x.id&&<Check size={16} color={c.accent}/>}</Pressable>)}
       </Sheet>
-      <CurrencyPicker visible={picker==="currency"} selected={currency} onSelect={code=>{if(code!==currency){setCurrency(code);setQuote(null);}setPicker(null)}} onClose={()=>setPicker(null)}/>
+      <CurrencyPicker visible={picker==="currency"} selected={currency} always={[baseCurrency,currencyNotice?.code]} onSelect={code=>{if(code!==currency){setCurrency(code);setQuote(null);}setCurrencyTouched(true);setCurrencyNotice(null);setPicker(null)}} onClose={()=>setPicker(null)}/>
     </View>
   );
 }

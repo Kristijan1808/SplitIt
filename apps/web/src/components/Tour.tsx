@@ -17,13 +17,13 @@ type Step = {
   /** Drukčiji tekst na desktopu (npr. tamo nema strelice natrag ni donje trake). */
   bodyDesk?: Record<Lang, string>;
 };
-export type TourId = "home" | "group" | "bill" | "billItems" | "todo";
+export type TourId = "home" | "group" | "bill" | "billItems" | "todo" | "settings";
 
 const STORE = "splitit:tour:";
 export const tourDone = (id: TourId) => { try { return localStorage.getItem(STORE + id) === "1"; } catch { return true; } };
 const markDone = (id: TourId) => { try { localStorage.setItem(STORE + id, "1"); } catch { /* privatni prozor */ } };
 /** Iz Postavki: vodič se ponovno prikaže na početnoj i u sljedećoj otvorenoj grupi. */
-export const resetTours = () => { try { for (const id of ["home", "group", "bill", "billItems", "todo"]) localStorage.removeItem(STORE + id); } catch { /* ignore */ } };
+export const resetTours = () => { try { for (const id of ["home", "group", "bill", "billItems", "todo", "settings"]) localStorage.removeItem(STORE + id); } catch { /* ignore */ } };
 
 const STEPS: Record<TourId, Step[]> = {
   home: [
@@ -89,6 +89,26 @@ const STEPS: Record<TourId, Step[]> = {
     { targets: [".zExpPreview"],
       title: { hr: "Pregled i spremanje", en: "Preview and save", de: "Vorschau und speichern", ja: "確認と保存" },
       body: { hr: "Prije spremanja vidiš koliko tko duguje. Kad je sve u redu, dodirni „Kreiraj račun”.", en: "Before saving you see who owes what. When it looks right, tap “Create expense”.", de: "Vor dem Speichern siehst du, wer was schuldet. Dann „Ausgabe erstellen“ tippen.", ja: "保存前に誰がいくら払うか確認できます。問題なければ「支出を作成」をタップ。" } },
+  ],
+  settings: [
+    { targets: [".zSetAccount"],
+      title: { hr: "Tvoj račun", en: "Your account", de: "Dein Konto", ja: "アカウント" },
+      body: { hr: "Profilna slika i prijava. S računom su ti grupe, valute i postavke iste na webu i na mobitelu.", en: "Profile photo and sign-in. With an account, your groups, currencies and settings are the same on the web and on your phone.", de: "Profilbild und Anmeldung. Mit Konto sind Gruppen, Währungen und Einstellungen im Web und auf dem Handy gleich.", ja: "プロフィール画像とログイン。アカウントがあれば、グループ・通貨・設定がWebとスマホで共通になります。" } },
+    { targets: [".zSetPassword"],
+      title: { hr: "Lozinka", en: "Password", de: "Passwort", ja: "パスワード" },
+      body: { hr: "Ovdje mijenjaš lozinku za prijavu.", en: "Change your sign-in password here.", de: "Hier änderst du dein Anmeldepasswort.", ja: "ログイン用のパスワードをここで変更します。" } },
+    { targets: [".zSetLook"],
+      title: { hr: "Jezik i tema", en: "Language and theme", de: "Sprache und Design", ja: "言語とテーマ" },
+      body: { hr: "Jezik aplikacije, paleta boja i svijetli ili tamni prikaz.", en: "App language, colour palette and light or dark mode.", de: "App-Sprache, Farbschema und heller oder dunkler Modus.", ja: "アプリの言語、配色、ライト／ダーク表示。" } },
+    { targets: [".zSetCurrencies"],
+      title: { hr: "Moje valute", en: "My currencies", de: "Meine Währungen", ja: "よく使う通貨" },
+      body: { hr: "Odaberi valute koje koristiš: kod unosa računa bit će na vrhu, a ostale ostaju iza „Prikaži sve valute”.", en: "Choose the currencies you use: they appear at the top when entering a bill, the rest stay under “Show all currencies”.", de: "Wähle deine Währungen: Sie stehen bei der Eingabe oben, alle anderen unter „Alle Währungen anzeigen“.", ja: "よく使う通貨を選ぶと、入力時に上に表示されます。ほかは「すべての通貨を表示」から選べます。" } },
+    { targets: [".zSetTour"],
+      title: { hr: "Ponovi vodič", en: "Replay the guide", de: "Anleitung wiederholen", ja: "ガイドをもう一度" },
+      body: { hr: "Želiš li ponovno vidjeti objašnjenja, ovdje pokrećeš vodič iz početka.", en: "Want to see the explanations again? Restart the guide here.", de: "Erklärungen noch einmal sehen? Hier startest du die Anleitung neu.", ja: "説明をもう一度見たいときは、ここからガイドを再開します。" } },
+    { targets: [".zSetLink"],
+      title: { hr: "Pretplate", en: "Subscriptions", de: "Abonnements", ja: "サブスクリプション" },
+      body: { hr: "Pogledaj pakete i što uključuju.", en: "See the plans and what they include.", de: "Pakete und Inhalte ansehen.", ja: "プランと内容を確認。" } },
   ],
   billItems: [
     { targets: [".billImageActions"],
@@ -244,6 +264,7 @@ export function TourHost() {
   const { pathname } = useLocation();
   if (/^\/g\/[^/]+\/add-expense\/?$/.test(pathname)) return <><Tour key={"bill" + pathname} id="bill" /><Tour key={"billItems" + pathname} id="billItems" after="bill" /></>;
   // Početna: osnovni vodič, a "Čeka tebe" tek kad se taj dio prvi put pojavi (nakon osnovnog vodiča).
+  if (pathname === "/settings") return <Tour key="settings" id="settings" />;
   if (pathname === "/") return <><Tour key="home" id="home" /><Tour key="todo" id="todo" after="home" /></>;
   const id: TourId | null = /^\/g\/[^/]+\/?$/.test(pathname) ? "group" : null;
   return id ? <Tour key={id + pathname} id={id} /> : null;

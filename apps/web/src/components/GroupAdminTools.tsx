@@ -1,4 +1,5 @@
 import {type ReactNode,useEffect,useRef,useState} from "react";
+import {CurrencyPicker} from "./CurrencyPicker";
 import {ImagePlus,Lock,KeyRound,UserCheck,Archive,Settings2} from "lucide-react";
 import {ConfirmationModal} from "./ConfirmationModal";
 import {avInner} from "./PersonAv";
@@ -19,9 +20,7 @@ const copy:Record<Lang,Record<string,string>>={
 /** Postavke grupe: kartice Općenito · Pristup · Članovi · Arhiva (isti stil kao glavne Postavke). */
 export function GroupAdminTools({group,workflow,refresh,nameForm,lockRow}:{group:Group;workflow:Workflow;refresh:()=>Promise<void>;nameForm?:ReactNode;lockRow?:ReactNode}){
  const {language}=useLanguage(),c=copy[(language as Lang)]??copy.hr;
- const [options,setOptions]=useState<{code:string;name:string}[]>([]),[password,setPassword]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
- // Popis valuta dolazi s vanjskog servisa; ako nije dostupan, ostaje trenutačna valuta (bez poruke o grešci).
- useEffect(()=>{let active=true;api.currencies().then(r=>{if(active)setOptions(r)}).catch(()=>{});return()=>{active=false}},[]);
+ const [password,setPassword]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [cropFile,setCropFile]=useState<File|null>(null);
  const [ask,setAsk]=useState<{action:()=>Promise<unknown>;text:string}|null>(null);
  async function exec(action:()=>Promise<unknown>){setBusy(true);setError("");try{await action();await refresh()}catch(e){setError(e instanceof Error?e.message:String(e))}finally{setBusy(false)}}
@@ -38,10 +37,7 @@ export function GroupAdminTools({group,workflow,refresh,nameForm,lockRow}:{group
    {nameForm}
    <div className="zGSetRow">
     <div className="grow"><b>{c.currency}</b><small>{c.currencyHint}</small></div>
-    <select value={cur} disabled={busy||locked} onChange={e=>void run(()=>api.settings(slug,{currency:e.target.value}))} aria-label={c.currency}>
-     {!options.some(o=>o.code===cur)&&<option value={cur}>{cur}</option>}
-     {options.map(o=><option value={o.code} key={o.code}>{o.code} · {o.name}</option>)}
-    </select>
+    <CurrencyPicker value={cur} disabled={busy||locked} onChange={code=>void run(()=>api.settings(slug,{currency:code}))} ariaLabel={c.currency}/>
    </div>
    <div className="zGSetBlock">
     <b>{c.icon}</b>

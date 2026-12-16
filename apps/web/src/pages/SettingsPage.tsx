@@ -5,7 +5,9 @@ import {api} from '../api';
 import {useLanguage} from '../i18n';
 import {ImageCropper} from '../components/ImageCropper';
 import {resetTours} from '../components/Tour';
-import {KeyRound,Camera,ImagePlus,Crop,Trash2,ChevronDown,Compass} from 'lucide-react';
+import {KeyRound,Camera,ImagePlus,Crop,Trash2,ChevronDown,Compass,Coins} from 'lucide-react';
+import {MyCurrenciesEditor,useMyCurrencies} from '../components/CurrencyPicker';
+import {adoptAccountCurrencies,saveMyCurrencies} from '../currencyPrefs';
 import {ThemeToggle} from '../components/ThemeToggle';
 import {LanguageToggle} from '../components/LanguageToggle';
 import type {AuthUser} from '../types';
@@ -20,7 +22,8 @@ const photoCopy={
 export function SettingsPage(){
  const navigate=useNavigate();
  const {t,language}=useLanguage(),[u,setU]=useState<AuthUser|null>(getAuthUser),[error,setError]=useState(''),[busy,setBusy]=useState(false),fileRef=useRef<HTMLInputElement>(null),pc=photoCopy[language];
- useEffect(()=>{if(!getAuthToken())return;let active=true;api.me().then(r=>{if(active){setU(r.user);const token=getAuthToken();if(token)saveAuth(token,r.user)}}).catch(()=>{});return()=>{active=false}},[]);
+ useEffect(()=>{if(!getAuthToken())return;let active=true;api.me().then(r=>{if(active){setU(r.user);adoptAccountCurrencies(r.user);const token=getAuthToken();if(token)saveAuth(token,r.user)}}).catch(()=>{});return()=>{active=false}},[]);
+ const myCur=useMyCurrencies(),[curOpen,setCurOpen]=useState(false);
  const [cropFile,setCropFile]=useState<File|null>(null),[photoMenu,setPhotoMenu]=useState(false),menuRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(!photoMenu)return;const close=(e:MouseEvent)=>{if(menuRef.current&&!menuRef.current.contains(e.target as Node))setPhotoMenu(false)};const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setPhotoMenu(false)};document.addEventListener('mousedown',close);addEventListener('keydown',key);return()=>{document.removeEventListener('mousedown',close);removeEventListener('keydown',key)}},[photoMenu]);
  // "Uredi sliku": ponovno kadriranje postojeće slike
@@ -41,7 +44,7 @@ export function SettingsPage(){
  }
  return <main className="page zPage zSettings"><h1 className="zH1">{t('settingsNav')}</h1>
   <h2 className="zLbl">{t('myAccount')}</h2>
-  {u?<section className="zCard zSetCard">
+  {u?<section className="zCard zSetCard zSetAccount">
     <div className="zSetProfile">
      <span className="zAv" style={{width:72,height:72,fontSize:28}} aria-hidden="true">{u.avatarImage?<img src={u.avatarImage} alt=""/>:u.username.slice(0,1).toUpperCase()}</span>
      <div className="grow"><b style={{fontSize:20}}>{u.username}</b><span className="zMuted">{pc.hint}</span></div>
@@ -60,12 +63,12 @@ export function SettingsPage(){
      <button type="button" className="zBtnG sm zSetOut" onClick={()=>{clearAuth();setU(null)}}>{t('signOut')}</button>
     </div>
     {error&&<p className="error" role="alert">{error}</p>}
-   </section>:<section className="zCard zSetCard zSetGuest">
+   </section>:<section className="zCard zSetCard zSetGuest zSetAccount">
     <div className="zSetProfile"><span className="zAv" style={{width:56,height:56,fontSize:22}} aria-hidden="true">?</span>
      <div className="grow"><b style={{fontSize:18}}>{t('settingsGuestTitle')}</b><span className="zMuted">{t('settingsGuestHint')}</span></div></div>
     <div className="zSetBtns"><Link className="zBtn sm" to="/login">{t('login')}</Link><Link className="zBtnG sm" to="/login?mode=register">{t('welcomeCreateAccount')}</Link></div>
    </section>}
-  {u&&<section className="zCard zSetCard zPwCard">
+  {u&&<section className="zCard zSetCard zPwCard zSetPassword">
     <div className="zSetRowHead"><span className="zPwIc"><KeyRound size={20} aria-hidden="true"/></span><div className="grow"><b>{t('pwTitle')}</b><small className="zMuted">{u.googleAccount?t('pwHintGoogle'):t('pwHint')}</small></div>
      {!pwOpen&&<button type="button" className="zBtnG sm" onClick={()=>{setPwOpen(true);setPwMsg(null)}}>{t('pwChange')}</button>}</div>
     {pwOpen&&<form className="zPwForm" onSubmit={e=>void savePassword(e)} noValidate>
@@ -77,11 +80,17 @@ export function SettingsPage(){
     {pwMsg&&<p className={pwMsg.ok?'zOkText':'zInlineError'} role={pwMsg.ok?'status':'alert'}>{pwMsg.text}</p>}
    </section>}
   <h2 className="zLbl">{t('settingsLook')}</h2>
-  <section className="zCard zSetCard flSettings zSettingsList">
+  <section className="zCard zSetCard flSettings zSettingsList zSetLook">
    <div className="settingsField zStackField"><label htmlFor="language-select">{t('language')}</label><LanguageToggle variant="select"/></div>
    <ThemeToggle/>
   </section>
-  <section className="zCard zSetCard zPwCard">
+  <section className="zCard zSetCard zPwCard zSetCurrencies">
+   <div className="zSetRowHead"><span className="zPwIc"><Coins size={20} aria-hidden="true"/></span><div className="grow"><b>{t('myCurrencies')}</b>
+     <small className="zMuted">{myCur.length?myCur.join(' · '):t('myCurrenciesNone')}</small></div>
+    <button type="button" className="zBtnG sm" onClick={()=>setCurOpen(true)}>{t('editCurrencies')}</button></div>
+  </section>
+  {curOpen&&<MyCurrenciesEditor initial={myCur} onSave={saveMyCurrencies} onClose={()=>setCurOpen(false)}/>}
+  <section className="zCard zSetCard zPwCard zSetTour">
    <div className="zSetRowHead"><span className="zPwIc"><Compass size={20} aria-hidden="true"/></span><div className="grow"><b>{t('tourTitle')}</b><small className="zMuted">{t('tourHint')}</small></div>
     <button type="button" className="zBtnG sm" onClick={()=>{resetTours();navigate('/')}}>{t('tourReplay')}</button></div>
   </section>

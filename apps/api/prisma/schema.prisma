@@ -20,6 +20,8 @@ model User {
   passwordHash String
   googleSubject String? @unique
   avatarImage   String?
+  /// Valute koje korisnik želi vidjeti na vrhu odabira (ISO 4217, npr. EUR, HUF).
+  preferredCurrencies String[] @default([])
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 

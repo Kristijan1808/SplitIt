@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { zodTextFormat } from "openai/helpers/zod";
 
-import { BillResponseWithMerchant, cleanMerchant, validateScannedBill, type ParsedBillItem } from "./services/bill-scan.js";
+import { BillResponseWithMerchant, cleanCurrency, cleanMerchant, validateScannedBill, type ParsedBillItem } from "./services/bill-scan.js";
 export type { ParsedBillItem } from "./services/bill-scan.js";
 
 const SUPPORTED_IMAGE_TYPES = new Set([
@@ -37,7 +37,7 @@ export class ChatGptService {
     image: Buffer,
     mimeType: string,
     attempt = 1
-  ): Promise<ParsedBillItem[] & { merchant?: string | null }> => {
+  ): Promise<ParsedBillItem[] & { merchant?: string | null; currency?: string | null }> => {
     if (!image.length) {
       throw new Error("The uploaded image is empty");
     }
@@ -68,6 +68,7 @@ export class ChatGptService {
                 "Read the column headings first: Cijena/Price is UNIT price, Kol./Qty is QUANTITY, Ukupno/Amount is LINE TOTAL. Columns may be in a different order.",
                 "Return each item with name, quantity, unitPrice and lineTotal separately. Read printed values independently; do not replace a printed quantity with 1 or a unit price with the line total.",
                 "Example: NESCAFE | Cijena 2,50 | Kol. 2,00 | Ukupno 5,00 means quantity=2, unitPrice=2.50, lineTotal=5.00. Decimal commas are decimal separators.",
+                "Weighed or measured goods (kg, l, m) may have a decimal quantity such as 0.060 or 1.250: return that decimal quantity exactly as printed, with the printed price per unit and the printed line total.",
                 "If quantity is not printed and the line clearly represents one item, use quantity=1. If a value is unreadable or uncertain, return null for that value rather than guessing.",
                 "Return receiptTotal from the printed grand total (Ukupno), not cash tendered or change. Use null if it is not readable.",
                 "Check every line: quantity * unitPrice should equal lineTotal. Check all line totals against receiptTotal. Re-read the image if they disagree; never change printed values merely to make totals match.",
@@ -82,7 +83,8 @@ export class ChatGptService {
                 "If the item name is in a language other than English and its English meaning can be reliably determined, return the English name.",
                 "For Japanese, Chinese, Korean, and other non-Latin receipts, prefer a natural English product name when it can be determined reliably.",
                 "Never return an item name containing non-Latin characters.",
-                "Also return merchantName: the store or restaurant name as printed at the top of the receipt (for example \"Pan-pek\" or \"Konzum\"), in Latin script, short, without legal form (d.o.o., j.d.o.o.), OIB, address or receipt number. Use null if it is not clearly readable."
+                "Also return merchantName: the store or restaurant name as printed at the top of the receipt (for example \"Pan-pek\" or \"Konzum\"), in Latin script, short, without legal form (d.o.o., j.d.o.o.), OIB, address or receipt number. Use null if it is not clearly readable.",
+                "Also return currency: the ISO 4217 code of the currency the receipt amounts are in (for example EUR, HUF, USD, GBP, CHF, CZK, PLN, RSD, BAM), read from the printed code, symbol or word (EUR, €, Ft, Kč, zł, din, KM, $, £). If the receipt shows two currencies, return the one the grand total is charged in. Use null if no currency is printed or you are not sure; never guess it from the country or language."
               ].join(" ")
             },
             {
@@ -104,7 +106,7 @@ export class ChatGptService {
 
     const items = validateScannedBill(response.output_parsed);
     // Naziv trgovine putuje uz stavke (za naslov računa); stari klijenti ga ignoriraju.
-    return Object.assign(items, { merchant: cleanMerchant(response.output_parsed.merchantName) });
+    return Object.assign(items, { merchant: cleanMerchant(response.output_parsed.merchantName), currency: cleanCurrency(response.output_parsed.currency) });
   };
 }
 

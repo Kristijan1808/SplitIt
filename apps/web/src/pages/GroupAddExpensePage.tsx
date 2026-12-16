@@ -1,6 +1,8 @@
 import {queueBill,snapshotForEditor,syncBills} from "../offlineBills";
 import {avInner} from "../components/PersonAv";
 import {takePendingScan} from "../pendingScan";
+import {mergeScannedItems} from "../billMerge";
+import {CurrencyPicker, loadCurrencies} from "../components/CurrencyPicker";
 import {CategoryIcon,inferCategory,labels,type Category} from "../components/ExpenseCategory";
 import {getWhoAmI,saveWhoAmI} from "../storage";
 import "../styles/receiptParity.css";
@@ -125,10 +127,12 @@ export const GroupAddExpensePage = () => {
   const baseCurrency=group?.currency||"EUR";
   const [overrideCurrency,setCurrency]=useState("");
   const currency=overrideCurrency||baseCurrency;
-  const [currencies,setCurrencies]=useState<{code:string;name:string}[]>([]);
+  // Valuta prepoznata na skeniranom računu: mijenja valutu samo ako je korisnik nije sam odabrao.
+  const [currencyTouched,setCurrencyTouched]=useState(false);
+  const [currencyNotice,setCurrencyNotice]=useState<{kind:"changed"|"keep"|"mismatch";code:string;previous:string}|null>(null);
+  const pickCurrency=(code:string)=>{setCurrency(code);setCurrencyTouched(true);setCurrencyNotice(null)};
   const [quote,setQuote]=useState<FxQuote|null>(null);
   const [quoteError,setQuoteError]=useState("");
-  useEffect(()=>{let active=true;api.currencies().then(v=>{if(active)setCurrencies(v)}).catch(()=>{});return()=>{active=false}},[]);
   useEffect(()=>{let active=true;setQuote(null);setQuoteError("");if(currency===baseCurrency)return;const load=()=>api.fxQuote(slug,currency).then(v=>{if(active){setQuote(v);setQuoteError("")}}).catch(e=>{if(active)setQuoteError(e.message)});void load();const id=setInterval(load,300000);return()=>{active=false;clearInterval(id)}},[slug,currency,baseCurrency]);
   const [scanPreview,setScanPreview]=useState(false);
   const [actor,setActor]=useState("");
@@ -140,6 +144,9 @@ export const GroupAddExpensePage = () => {
   const [billImageFile, setBillImageFile] = useState<File | null>(null);
   const [billParseRetryAvailable, setBillParseRetryAvailable] = useState(false);
   const [billParseRetryUsed, setBillParseRetryUsed] = useState(false);
+  // Broj skeniranih računa u ovom trošku i stavke prije zadnjeg skena (za "Pokušaj ponovno").
+  const [scanCount, setScanCount] = useState(0);
+  const scanBase = useRef<DraftItem[]>([]);
 
   useEffect(() => {
     const load = async () => {
@@ -398,17 +405,34 @@ export const GroupAddExpensePage = () => {
         return;
       }
 
-      setDraftItems(
-        result.items.map((item, index) => ({
-          id: crypto.randomUUID(),
-          ordinalNumber: index + 1,
-          name: item.name,
-          originalLineTotal:Number(item.price),
-          price: (item.unitPrice ?? item.price / (item.quantity ?? 1)).toFixed(2),
-          quantity: String(item.quantity ?? 1),
-          assignedPersonIds: group?.people.map((person) => person.id) ?? []
-        }))
-      );
+      // Valuta s računa: novi račun u drugoj valuti ne spaja se s već skeniranim stavkama.
+      const detected = result.currency ?? null;
+      const earlierReceipts = attempt === 1 ? scanCount : Math.max(0, scanCount - 1);
+      if (detected && detected !== currency) {
+        if (earlierReceipts > 0) {
+          setCurrencyNotice({ kind: "mismatch", code: detected, previous: currency });
+          return;
+        }
+        const known = (await loadCurrencies().catch(() => [])).some((c) => c.code === detected);
+        if (!currencyTouched && known && !group?.locked) { setCurrency(detected); setCurrencyNotice({ kind: "changed", code: detected, previous: currency }); }
+        else setCurrencyNotice({ kind: "keep", code: detected, previous: currency });
+      } else setCurrencyNotice(null);
+
+      const scanned: DraftItem[] = result.items.map((item) => ({
+        id: crypto.randomUUID(),
+        ordinalNumber: 0,
+        name: item.name,
+        originalLineTotal:Number(item.price),
+        price: (item.unitPrice ?? item.price / (item.quantity ?? 1)).toFixed(2),
+        quantity: String(item.quantity ?? 1),
+        assignedPersonIds: group?.people.map((person) => person.id) ?? []
+      }));
+      // Novi račun se pridodaje: iste stavke (naziv + cijena) dobivaju veću količinu, ostale se dodaju.
+      // Ponovno čitanje istog računa kreće od stavki prije njegovog prvog čitanja.
+      const renumber = (items: DraftItem[]) => items.map((item, index) => ({ ...item, ordinalNumber: index + 1 }));
+      if (attempt === 1) setDraftItems((current) => { scanBase.current = current; return renumber(mergeScannedItems(current, scanned)); });
+      else setDraftItems(renumber(mergeScannedItems(scanBase.current, scanned)));
+      if (attempt === 1) setScanCount((n) => n + 1);
       setEntryMode("items");setScanPreview(true);
       // Naslov iz skena (npr. "Pan-Pek"), samo ako ga korisnik još nije upisao.
       const merchant = result.merchant?.trim();
@@ -865,7 +889,7 @@ export const GroupAddExpensePage = () => {
               className="billImageActionButton"
             >
               <Camera size={18} />
-              {parsingBill ? t("readingBill") : t("scanShort")}
+              {parsingBill ? t("readingBill") : scanCount ? t("scanAnother") : t("scanShort")}
             </label>
 
             {/* Upload */}
@@ -883,7 +907,7 @@ export const GroupAddExpensePage = () => {
               className="billImageActionButton"
             >
               <ImagePlus size={18} />
-              {t("uploadBillImage")}
+              {scanCount ? t("uploadAnother") : t("uploadBillImage")}
             </label>
 
             {billParseRetryAvailable && !billParseRetryUsed && (
@@ -898,11 +922,16 @@ export const GroupAddExpensePage = () => {
               </button>
             )}
           </div>}
+          {!editingExpense && entryMode === "items" && scanCount > 0 && <p className="billImageHint" role="status">{t("scannedBills").replace("{n}", String(scanCount))}</p>}
+          {currencyNotice && <div className={"zCurNotice billImageHint" + (currencyNotice.kind === "changed" ? "" : " warn")} role="status">
+            <span>{(currencyNotice.kind === "changed" ? t("currencyDetected") : currencyNotice.kind === "keep" ? t("currencyDetectedKeep") : t("scanCurrencyMismatch")).replace("{c}", currencyNotice.code).replace("{sel}", currencyNotice.previous)}</span>
+            {currencyNotice.kind === "changed" && <button type="button" className="zLinkBtn" onClick={() => pickCurrency(currencyNotice.previous)}>{t("currencyUndo")}</button>}
+          </div>}
           {!editingExpense && entryMode === "items" && billParseRetryUsed && <p className="billImageHint">{t("billRetryGuidance")}</p>}
 
           <div className="rpTitle"><label className="rpCategory" title={t(labels[category])}><CategoryIcon category={category}/><select aria-label={t("categoryFilter")} value={override??"auto"} disabled={group.locked} onChange={e=>setOverride(e.target.value==="auto"?null:e.target.value as Category)}><option value="auto">Auto · {t(labels[inferCategory(note)])}</option>{(Object.keys(labels) as Category[]).map(k=><option value={k} key={k}>{t(labels[k])}</option>)}</select></label>
           <input aria-label={t("note")} className="zTitleInput" autoFocus={!editingExpense} enterKeyHint="next" value={note} onChange={e=>setNote(e.target.value)} placeholder={t("billTitlePh")} maxLength={200} disabled={group.locked}/></div>
-          <label className="zCurrency">{t("billCurrency")}<select value={currency} disabled={group.locked} onChange={e=>setCurrency(e.target.value)}>{!currencies.some(c=>c.code===baseCurrency)&&<option>{baseCurrency}</option>}{currencies.map(c=><option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}</select></label>
+          <div className="zCurrency"><span>{t("billCurrency")}</span><CurrencyPicker value={currency} onChange={pickCurrency} disabled={group.locked} always={[baseCurrency,currencyNotice?.code]} ariaLabel={t("billCurrency")} /></div>
           {!editingExpense && entryMode === "equal" ? (
             <div className="equalExpenseSection">
               <div className="zPeopleSummary">

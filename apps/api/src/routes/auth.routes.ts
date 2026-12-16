@@ -9,6 +9,7 @@ authRouter.post("/login", joinLimit, authService.login);
 authRouter.post("/google", joinLimit, authService.google);
 authRouter.get("/me", authService.me);
 authRouter.patch("/me/avatar", authService.setAvatar);
+authRouter.put("/me/currencies", authService.setCurrencies);
 authRouter.post("/me/password", joinLimit, authService.changePassword);
 authRouter.post("/logout", authService.logout);
 

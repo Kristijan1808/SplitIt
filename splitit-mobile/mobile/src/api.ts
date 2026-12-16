@@ -162,7 +162,8 @@ async function currencyRequest<T>(path:string,method:string,body:object):Promise
 export type FxQuote={id:string|null;base:string;quote:string;rate:number;rateDate:string|null;source:string|null;expiresAt:string|null};
 export type CurrencyOption={code:string;name:string};
 export const api = {
-  me:()=>request<{user:{id:string;username?:string;avatarImage?:string|null}}>("/auth/me"),
+  me:()=>request<{user:{id:string;username?:string;avatarImage?:string|null;preferredCurrencies?:string[]}}>("/auth/me"),
+  setMyCurrencies:(currencies:string[])=>request<{currencies:string[]}>("/auth/me/currencies","PUT",{currencies}),
   setProfileImage:(image:string|null)=>request<{ok:boolean}>("/auth/me/avatar","PATCH",{image}),
   currencies:()=>request<CurrencyOption[]>("/currencies"),
   fxQuote:(slug:string,currency:string)=>request<FxQuote>(`${base(slug)}/fx-quote`,"POST",{currency}),
@@ -249,7 +250,7 @@ export const api = {
   parse: (imageBase64: string, attempt=1) => {
     if (!imageBase64 || imageBase64.length > 4 * Math.ceil(10 * 1024 * 1024 / 3))
       throw new Error("Slika je prazna ili prevelika. Najveća veličina je 10 MB.");
-    return request<{ items: { name: string; price: number; quantity?: number; unitPrice?: number }[] }>(
+    return request<{ items: { name: string; price: number; quantity?: number; unitPrice?: number }[]; merchant?: string | null; currency?: string | null }>(
       "/ai/parse-bill", "POST", { imageBase64, attempt },
     );
   },

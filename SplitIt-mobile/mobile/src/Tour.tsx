@@ -1,11 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Animated, Easing, Modal, View, Pressable, useWindowDimensions, type ScrollView } from "react-native";
+import { Animated, Easing, Modal, View, Pressable, useWindowDimensions } from "react-native";
+import type { ScrollViewRef } from "./keyboard";
 import { Text } from "./font";
 import { useUI } from "./ui";
 import { storage } from "./storage";
 
 /** Vodič kroz aplikaciju (coach marks) — isti koraci i tekstovi kao na webu (apps/web/src/components/Tour.tsx). */
-export type TourId = "home" | "todo" | "group" | "bill" | "billItems";
+export type TourId = "home" | "todo" | "group" | "bill" | "billItems" | "settings";
 type Lang = "hr" | "en" | "de" | "ja";
 type Step = { target: string; title: Record<Lang, string>; body: Record<Lang, string> };
 export const TOUR_STEPS: Record<TourId, Step[]> = {
@@ -333,6 +334,98 @@ export const TOUR_STEPS: Record<TourId, Step[]> = {
     "ja": "自分の品目は「これは自分の」をタップ。複数個の品目は「自分の数量」で個数を選びます（例：ビール3本中2本）。"
    }
   }
+ ],
+ "settings": [
+  {
+   "target": "settings.account",
+   "title": {
+    "hr": "Tvoj račun",
+    "en": "Your account",
+    "de": "Dein Konto",
+    "ja": "アカウント"
+   },
+   "body": {
+    "hr": "Profilna slika i prijava. S računom su ti grupe, valute i postavke iste na webu i na mobitelu.",
+    "en": "Profile photo and sign-in. With an account, your groups, currencies and settings are the same on the web and on your phone.",
+    "de": "Profilbild und Anmeldung. Mit Konto sind Gruppen, Währungen und Einstellungen im Web und auf dem Handy gleich.",
+    "ja": "プロフィール画像とログイン。アカウントがあれば、グループ・通貨・設定がWebとスマホで共通になります。"
+   }
+  },
+  {
+   "target": "settings.password",
+   "title": {
+    "hr": "Lozinka",
+    "en": "Password",
+    "de": "Passwort",
+    "ja": "パスワード"
+   },
+   "body": {
+    "hr": "Ovdje mijenjaš lozinku za prijavu.",
+    "en": "Change your sign-in password here.",
+    "de": "Hier änderst du dein Anmeldepasswort.",
+    "ja": "ログイン用のパスワードをここで変更します。"
+   }
+  },
+  {
+   "target": "settings.look",
+   "title": {
+    "hr": "Jezik i tema",
+    "en": "Language and theme",
+    "de": "Sprache und Design",
+    "ja": "言語とテーマ"
+   },
+   "body": {
+    "hr": "Jezik aplikacije, paleta boja i svijetli ili tamni prikaz.",
+    "en": "App language, colour palette and light or dark mode.",
+    "de": "App-Sprache, Farbschema und heller oder dunkler Modus.",
+    "ja": "アプリの言語、配色、ライト／ダーク表示。"
+   }
+  },
+  {
+   "target": "settings.currencies",
+   "title": {
+    "hr": "Moje valute",
+    "en": "My currencies",
+    "de": "Meine Währungen",
+    "ja": "よく使う通貨"
+   },
+   "body": {
+    "hr": "Odaberi valute koje koristiš: kod unosa računa bit će na vrhu, a ostale ostaju iza „Prikaži sve valute”.",
+    "en": "Choose the currencies you use: they appear at the top when entering a bill, the rest stay under “Show all currencies”.",
+    "de": "Wähle deine Währungen: Sie stehen bei der Eingabe oben, alle anderen unter „Alle Währungen anzeigen“.",
+    "ja": "よく使う通貨を選ぶと、入力時に上に表示されます。ほかは「すべての通貨を表示」から選べます。"
+   }
+  },
+  {
+   "target": "settings.tour",
+   "title": {
+    "hr": "Ponovi vodič",
+    "en": "Replay the guide",
+    "de": "Anleitung wiederholen",
+    "ja": "ガイドをもう一度"
+   },
+   "body": {
+    "hr": "Želiš li ponovno vidjeti objašnjenja, ovdje pokrećeš vodič iz početka.",
+    "en": "Want to see the explanations again? Restart the guide here.",
+    "de": "Erklärungen noch einmal sehen? Hier startest du die Anleitung neu.",
+    "ja": "説明をもう一度見たいときは、ここからガイドを再開します。"
+   }
+  },
+  {
+   "target": "settings.plans",
+   "title": {
+    "hr": "Pretplate",
+    "en": "Subscriptions",
+    "de": "Abonnements",
+    "ja": "サブスクリプション"
+   },
+   "body": {
+    "hr": "Pogledaj pakete i što uključuju.",
+    "en": "See the plans and what they include.",
+    "de": "Pakete und Inhalte ansehen.",
+    "ja": "プランと内容を確認。"
+   }
+  }
  ]
 };
 const LABELS: Record<Lang, { next: string; done: string; back: string; skip: string; of: string }> = {
@@ -341,12 +434,12 @@ const LABELS: Record<Lang, { next: string; done: string; back: string; skip: str
   de: { next: "Weiter", done: "Fertig", back: "Zurück", skip: "Überspringen", of: "von" },
   ja: { next: "次へ", done: "完了", back: "戻る", skip: "スキップ", of: "/" },
 };
-export const TOUR_IDS: TourId[] = ["home", "todo", "group", "bill", "billItems"];
+export const TOUR_IDS: TourId[] = ["home", "todo", "group", "bill", "billItems", "settings"];
 export const tourDone = (id: TourId) => storage.read<boolean>("tour." + id, false);
 export const resetTours = () => Promise.all(TOUR_IDS.map((id) => storage.write("tour." + id, false)));
 
 type Measurable = { measureInWindow: (cb: (x: number, y: number, w: number, h: number) => void) => void; measureLayout?: (rel: any, ok: (x: number, y: number) => void, fail?: () => void) => void };
-type Reg = { targets: Map<string, Measurable>; scrolls: Map<string, { scroll: ScrollView | null; content: any }>; version: number };
+type Reg = { targets: Map<string, Measurable>; scrolls: Map<string, { scroll: ScrollViewRef | null; content: any }>; version: number };
 const TourCtx = createContext<{ reg: React.MutableRefObject<Reg>; bump: () => void } | null>(null);
 export function TourProvider({ children }: React.PropsWithChildren) {
   const reg = useRef<Reg>({ targets: new Map(), scrolls: new Map(), version: 0 });
@@ -365,7 +458,7 @@ export function useTourRef() {
 /** Ref-ovi za ScrollView ekrana da ga vodič može pomaknuti do ciljanog elementa. */
 export function useTourScroll(name: string) {
   const ctx = useContext(TourCtx);
-  const scroll = useCallback((node: ScrollView | null) => { if (!ctx) return; const e = ctx.reg.current.scrolls.get(name) ?? { scroll: null, content: null }; e.scroll = node; ctx.reg.current.scrolls.set(name, e); }, [ctx, name]);
+  const scroll = useCallback((node: ScrollViewRef | null) => { if (!ctx) return; const e = ctx.reg.current.scrolls.get(name) ?? { scroll: null, content: null }; e.scroll = node; ctx.reg.current.scrolls.set(name, e); }, [ctx, name]);
   const content = useCallback((node: any) => { if (!ctx) return; const e = ctx.reg.current.scrolls.get(name) ?? { scroll: null, content: null }; e.content = node; ctx.reg.current.scrolls.set(name, e); }, [ctx, name]);
   return { scroll, content };
 }

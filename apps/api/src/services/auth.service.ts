@@ -261,12 +261,34 @@ export class AuthService {
 
     const stored = await prisma.user.findUnique({
       where: { id: user.id },
-      select: { id: true, username: true, avatarImage: true, googleSubject: true }
+      select: { id: true, username: true, avatarImage: true, googleSubject: true, preferredCurrencies: true }
     });
     if (!stored) return res.json({ user });
     const { googleSubject, ...rest } = stored;
     // googleAccount: račun napravljen preko Googlea može postaviti lozinku bez stare.
     return res.json({ user: { ...rest, googleAccount: Boolean(googleSubject) } });
+  };
+
+  /** Moje valute: valute na vrhu odabira. Prazan popis = sve valute kao do sada. */
+  setCurrencies = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ) => {
+    try {
+      const user = getUserFromRequest(req);
+      if (!user) return res.status(401).json({ error: "Not logged in" });
+      const parsed = z
+        .object({ currencies: z.array(z.string().regex(/^[A-Z]{3}$/, "Neispravna oznaka valute.")).max(40, "Odaberi najviše 40 valuta.") })
+        .strict()
+        .safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Neispravne valute." });
+      const currencies = [...new Set(parsed.data.currencies)];
+      await prisma.user.update({ where: { id: user.id }, data: { preferredCurrencies: currencies } });
+      return res.json({ currencies });
+    } catch (error) {
+      next(error);
+    }
   };
 
   setAvatar = async (
