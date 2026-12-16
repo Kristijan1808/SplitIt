@@ -21,8 +21,8 @@ export type Snapshot = { group: Group; drafts: DraftExpense[]; settlements: Sett
 export type Run = (f: () => Promise<void>) => Promise<boolean>;
 
 /** Grupa kao na webu: zaglavlje, kartice (Troškovi/Dugovanja/Sudionici/Povijest), saldo sa Statistikom, pretraga i filtri, računi po danima. */
-export function GroupScreen({ data, tab, setTab, run, refresh, participantId, choose, onAdd, onEdit, onBack, onStats, onLeft, notify }: {
-  data: Snapshot; tab: string; setTab: (s: string) => void; run: Run; refresh: () => Promise<void>; participantId?: string;
+export function GroupScreen({ data, tab, setTab, run, refresh, participantId, guest, choose, onAdd, onEdit, onBack, onStats, onLeft, notify }: {
+  data: Snapshot; tab: string; setTab: (s: string) => void; run: Run; refresh: () => Promise<void>; participantId?: string; guest: boolean;
   choose: (id: string) => Promise<void>; onAdd: (camera?: boolean) => void; onEdit: (expense: Expense) => void;
   onBack: () => void; onStats: () => void; onLeft: () => Promise<void>; notify: (msg: string) => void;
 }) {
@@ -335,7 +335,7 @@ export function GroupScreen({ data, tab, setTab, run, refresh, participantId, ch
       <Card>
         {g.accessType !== "REGISTERED_ONLY" && !participantId && <Txt muted size={13}>{wt(t, "selectYourParticipant")}</Txt>}
         {g.people.map((p, i) => {
-          const m = workflow.people.find((x) => x.id === p.id), b = balances.find((x) => x.id === p.id), mineRow = p.id === participantId, taken = !!(m?.claimed && !m.mine);
+          const m = workflow.people.find((x) => x.id === p.id), b = balances.find((x) => x.id === p.id), mineRow = p.id === participantId, taken = !!(m?.claimed && !m.mine && (!guest || m.accountLinked));
           return (
             <View key={p.id} style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: c.line, gap: 8, opacity: m?.inactive ? 0.55 : 1 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>

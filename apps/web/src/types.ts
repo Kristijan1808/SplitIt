@@ -238,6 +238,7 @@ export type Workflow = {
     role: string;
     inactive: boolean;
     claimed: boolean;
+    accountLinked: boolean;
     mine: boolean;
     /** Profilna slika računa, ako je sudionik povezan s računom. */
     avatar?: string | null;

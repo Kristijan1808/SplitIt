@@ -244,16 +244,20 @@ function Main() {
         await saveGroup(group);
         const snapshot = { group, drafts, settlements, history, workflow };
         await storage.write(`snapshot.${deviceScope}.${slug}`, snapshot);
-        const mine = workflow.people.find((p) => p.mine && !p.inactive);
+        const savedId = groupsRef.current.find((x) => x.slug === slug)?.participantId;
+        const selected =
+          workflow.people.find((p) => p.id === savedId && !p.inactive &&
+            (session ? p.mine : !p.accountLinked)) ??
+          workflow.people.find((p) => p.mine && !p.inactive);
         await persistGroups(
           groupsRef.current.map((x) =>
             x.slug === slug
               ? {
                   ...x,
-                  participantId: mine?.id,
-                  participantName: mine?.name,
+                  participantId: selected?.id,
+                  participantName: selected?.name,
                   currency: group.currency || "EUR",
-                  balance: settlements.balances.find((p) => p.id === mine?.id)
+                  balance: settlements.balances.find((p) => p.id === selected?.id)
                     ?.balance,
                   draftCount: group.expenses.filter(
                     (e) =>
@@ -263,7 +267,7 @@ function Main() {
               : x,
           ),
         );
-        setParticipant(mine?.id);
+        setParticipant(selected?.id);
         setData(snapshot);
         markChanged(false);
       } catch (error) {
@@ -277,8 +281,11 @@ function Main() {
             null,
           );
           if (cached) {
+            const savedId = groupsRef.current.find((x) => x.slug === slug)?.participantId;
             setParticipant(
-              cached.workflow.people.find((p) => p.mine && !p.inactive)?.id,
+              cached.workflow.people.find((p) => p.id === savedId && !p.inactive &&
+                (session ? p.mine : !p.accountLinked))?.id ??
+                cached.workflow.people.find((p) => p.mine && !p.inactive)?.id,
             );
             setData({ ...cached, offline: true });
             return;
@@ -622,7 +629,10 @@ function Main() {
     (screen === "group" || screen === "expense") &&
     !!data &&
     !data.offline &&
-    !data.workflow.people.some((p) => p.mine && !p.inactive);
+    !data.workflow.people.some(
+      (p) => p.id === current?.participantId && !p.inactive &&
+        (session ? p.mine : !p.accountLinked),
+    ) && !data.workflow.people.some((p) => p.mine && !p.inactive);
   // Donja traka: ne na ekranima koji je nemaju (kao web) ni dok je otvorena tipkovnica (prekrila bi polje).
   const tabsShown = !desktop && screen !== "expense" && screen !== "groupStats" && screen !== "welcome" && !needsIdentity && !keyboardOpen;
   // Ekrani preko cijelog zaslona na desktopu (kao web): dobrodošlica, prijava bez računa, "Tko ste vi?".
@@ -839,9 +849,18 @@ function Main() {
                     group={data.group}
                     workflow={data.workflow}
                     run={run}
+                    guest={!session}
                     leave={() => nav("groups")}
                     done={async (id) => {
                       setParticipant(id);
+                      const person = data.group.people.find((x) => x.id === id);
+                      await persistGroups(
+                        groupsRef.current.map((x) =>
+                          x.slug === data.group.slug
+                            ? { ...x, participantId: id, participantName: person?.name }
+                            : x,
+                        ),
+                      );
                       await refresh();
                       setTab("overview");
                     }}
@@ -856,6 +875,7 @@ function Main() {
                   run={run}
                   refresh={refresh}
                   participantId={current?.participantId}
+                  guest={!session}
                   notify={notify}
                   onBack={() => nav("groups")}
                   onStats={() => nav("groupStats")}

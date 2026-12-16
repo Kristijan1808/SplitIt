@@ -17,6 +17,7 @@ import {
 } from "react-router-dom";
 import { Camera, ArrowLeft, Copy, Lock, Plus, Users, X, Pencil, Clock3, Receipt, ArrowLeftRight, Search, SlidersHorizontal, CloudOff, LogOut } from "lucide-react";
 import { api } from "../api";
+import { isLoggedIn } from "../auth";
 import { useLanguage } from "../i18n";
 import type {
   ExpenseItem,
@@ -64,6 +65,7 @@ const normalizeDraft = (draft: DraftBill): DraftBill => ({
 });
 
 export const GroupPage = () => {
+  const guest = !isLoggedIn();
   const navigate = useNavigate();
   const { slug = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -149,12 +151,13 @@ export const GroupPage = () => {
     const storedParticipantId = storedWhoAmI?.participantId ?? null;
     const validSelection =
       storedParticipantId &&
-      group.people.some((person) => person.id === storedParticipantId);
+      workflow.people.some((person) => person.id === storedParticipantId && !person.inactive &&
+        (guest ? !person.accountLinked : person.mine));
     const shouldPrompt =
       group.accessType !== "REGISTERED_ONLY" &&
       (searchParams.get("chooseParticipant") === "1" || !validSelection);
     setShowWhoAreYou(shouldPrompt);
-  }, [group, slug, searchParams]);
+  }, [group, workflow, slug, searchParams, guest]);
 
   useEffect(() => {
     const loadSettlements = async () => {
@@ -188,8 +191,11 @@ export const GroupPage = () => {
     setWorkflow(snapshot.workflow);
     setDrafts(snapshot.drafts.map(normalizeDraft));
     setSettlementData(snapshot.settlements);
-    const mine = snapshot.workflow.people.find((person) => person.mine && !person.inactive);
-    saveWhoAmI(slug, mine?.id ?? "", mine?.name ?? null);
+    const savedId = getWhoAmI(slug)?.participantId;
+    const selected = snapshot.workflow.people.find((person) => person.id === savedId && !person.inactive &&
+      (guest ? !person.accountLinked : person.mine))
+      ?? snapshot.workflow.people.find((person) => person.mine && !person.inactive);
+    saveWhoAmI(slug, selected?.id ?? "", selected?.name ?? null);
     setGroupName(snapshot.group.name);
   };
 
@@ -758,7 +764,7 @@ export const GroupPage = () => {
               {group.people.map((person) => {
                 const member = workflow.people.find((entry) => entry.id === person.id);
                 if (member?.inactive) return null;
-                const taken = Boolean(member?.claimed && !member.mine);
+                const taken = Boolean(member?.claimed && !member.mine && (!guest || member.accountLinked));
                 return (
                   <button
                     key={person.id}
@@ -923,7 +929,7 @@ export const GroupPage = () => {
                 const member = workflow.people.find((entry) => entry.id === person.id);
                 const bal = balances.find((b) => b.id === person.id);
                 const me = person.id === currentParticipantId;
-                const takenByOther = Boolean(member?.claimed && !member.mine);
+                const takenByOther = Boolean(member?.claimed && !member.mine && (!guest || member.accountLinked));
                 return (
                   <div className="zRow zMember" key={person.id} style={member?.inactive ? { opacity: 0.55 } : undefined}>
                     <i className={`zAv c${(index % 4) + 1}`}>{avInner(person.name,avatarOf(person.id))}</i>

@@ -1,4 +1,4 @@
-import { participantIdentity, accountAvatars, linkMixedIdentity } from "./participant-identity.js";
+import { participantIdentity, canActAsParticipant, accountAvatars, linkMixedIdentity } from "./participant-identity.js";
 import {identityTarget} from "./identity-target.js";
 import {listCurrencies} from "./fx-provider.js";
 import {currencySchema} from "./currency.service.js";
@@ -18,7 +18,7 @@ export async function actorPerson(req:Request,groupId:string,access:string){
  const id=req.get("X-SplitIt-Participant-Id");
  const person=id?await prisma.person.findFirst({where:{id,groupId,inactive:false}}):null;
  const user=getUserFromRequest(req);
- if(!person || !participantIdentity(person,access,user?.id,billKeys(req)).mine)throw failure("Odaberi i poveži svoje ime u Sudionicima.",403);
+ if(!person || !canActAsParticipant(person,access,user?.id,billKeys(req)))throw failure("Odaberi i poveži svoje ime u Sudionicima.",403);
  return person;
 }
 export const groupGate:RequestHandler=async(req,res,next)=>{try{
@@ -77,9 +77,15 @@ workflowRouter.post("/identity",wrap(async(req,res)=>{
  if(!p)throw failure("Sudionik nije pronađen.",404);
  if(p.userId&&p.userId!==account?.id)throw failure("Ovaj sudionik je već povezan s drugim računom.",409);
  if(account&&p.userId===account.id)return; // već tvoj preko računa (npr. odabran na drugom uređaju)
- if(p.identityKey&&!keys.includes(p.identityKey))throw failure("Ovaj sudionik je već povezan s drugim uređajem.",409);
+ if(p.identityKey&&!keys.includes(p.identityKey)){
+  if(!account&&!p.userId)return;
+  throw failure("Ovaj sudionik je već povezan s drugim uređajem.",409);
+ }
  const prior=await tx.person.findFirst({where:{groupId:g.id,identityKey:{in:keys},id:{not:personId}}});
- if(prior)throw failure("Već imaš povezano ime u ovoj grupi. Za ispravak se obrati administratoru.",409);
+ if(prior){
+  if(!account&&!p.userId)return;
+  throw failure("Već imaš povezano ime u ovoj grupi. Za ispravak se obrati administratoru.",409);
+ }
  if(account&&await tx.person.findFirst({where:{groupId:g.id,userId:account.id,id:{not:personId}}}))throw failure("Tvoj račun je već povezan s drugim imenom u ovoj grupi. Za ispravak se obrati administratoru.",409);
  await tx.person.update({where:{id:personId},data:{identityKey:key,...(account?{userId:account.id}:{})}});
  },serial);res.json({ok:true,personId});

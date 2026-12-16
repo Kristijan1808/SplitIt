@@ -14,7 +14,7 @@ import type { Run } from "./GroupScreen";
  * "Tko ste vi?" — isti izgled kao prozor na webu: kartica iznad zatamnjenog zaglavlja grupe,
  * popis imena (dodir = odabir), zauzeta imena prigušena, i "Nema me na popisu · novo ime".
  */
-export function IdentityScreen({ group, workflow, run, done, leave }: { group: Group; workflow: Workflow; run: Run; done: (id: string) => Promise<void>; leave: () => void }) {
+export function IdentityScreen({ group, workflow, run, done, leave, guest }: { group: Group; workflow: Workflow; run: Run; done: (id: string) => Promise<void>; leave: () => void; guest: boolean }) {
   const { c, t, busy } = useUI();
   const [adding, setAdding] = useState(false), [name, setName] = useState("");
   const people = workflow.people.filter((p) => !p.inactive);
@@ -48,13 +48,13 @@ export function IdentityScreen({ group, workflow, run, done, leave }: { group: G
           {!people.length && <Txt muted>{t("Još nema sudionika. Upiši svoje ime ispod.", "No participants yet. Enter your name below.")}</Txt>}
           <View style={{ gap: 8 }}>
             {people.map((p) => {
-              const taken = !!p.claimed && !p.mine;
+              const taken = !!(p.accountLinked || (!guest && p.claimed)) && !p.mine;
               const off = busy || blocked || taken;
               return (
                 <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${p.name}${taken ? t(" · ime je zauzeto", " · name is taken") : ""}`} accessibilityState={{ disabled: off }} disabled={off} onPress={() => choose(p.id)}
                   style={({ pressed }) => ({ minHeight: 48, justifyContent: "center", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: c.tint, opacity: taken ? 0.5 : pressed ? 0.75 : 1 })}>
                   <Txt bold style={{ color: c.accent }}>{p.name}</Txt>
-                  {taken && <Txt muted size={12}>{t("Već povezano s drugim uređajem", "Already linked to another device")}</Txt>}
+                  {taken && <Txt muted size={12}>{p.accountLinked ? t("Povezano s računom", "Linked to an account") : t("Već povezano s drugim uređajem", "Already linked to another device")}</Txt>}
                 </Pressable>
               );
             })}

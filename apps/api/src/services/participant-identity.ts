@@ -2,7 +2,11 @@ import { prisma } from "../core.js";
 // Account-only groups resolve identity from the signed-in user's membership, never the device.
 export function participantIdentity(p:{userId:string|null;identityKey:string|null},access:string,userId:string|undefined,keys:string[]){
  const byAccount=!!p.userId && p.userId===userId;
- return {claimed:!!p.userId||!!p.identityKey,mine:byAccount||(access!=="REGISTERED_ONLY"&&!p.userId&&!!p.identityKey&&keys.includes(p.identityKey))};
+ return {claimed:!!p.userId||!!p.identityKey,accountLinked:!!p.userId,mine:byAccount||(access!=="REGISTERED_ONLY"&&!p.userId&&!!p.identityKey&&keys.includes(p.identityKey))};
+}
+
+export function canActAsParticipant(p:{userId:string|null;identityKey:string|null},access:string,userId:string|undefined,keys:string[]){
+ return participantIdentity(p,access,userId,keys).mine||(!userId&&access!=="REGISTERED_ONLY"&&!p.userId);
 }
 
 /** Profilne slike računa povezanih sa sudionicima (sudionici bez računa nemaju sliku). */

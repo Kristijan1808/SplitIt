@@ -126,19 +126,22 @@ function Main() {
                 await saveGroup(group);
                 const snapshot = { group, drafts, settlements, history, workflow };
                 await storage.write(`snapshot.${deviceScope}.${slug}`, snapshot);
-                const mine = workflow.people.find((p) => p.mine && !p.inactive);
+                const savedId = groupsRef.current.find((x) => x.slug === slug)?.participantId;
+                const selected = workflow.people.find((p) => p.id === savedId && !p.inactive &&
+                    (session ? p.mine : !p.accountLinked))
+                    ?? workflow.people.find((p) => p.mine && !p.inactive);
                 await persistGroups(groupsRef.current.map((x) => x.slug === slug
                     ? {
                         ...x,
-                        participantId: mine?.id,
-                        participantName: mine?.name,
+                        participantId: selected?.id,
+                        participantName: selected?.name,
                         currency: group.currency || "EUR",
-                        balance: settlements.balances.find((p) => p.id === mine?.id)
+                        balance: settlements.balances.find((p) => p.id === selected?.id)
                             ?.balance,
                         draftCount: group.expenses.filter((e) => e.allocationComplete === false || e.paymentIncomplete).length,
                     }
                     : x));
-                setParticipant(mine?.id);
+                setParticipant(selected?.id);
                 setData(snapshot);
                 markChanged(false);
                 return snapshot;
@@ -149,7 +152,10 @@ function Main() {
                     !error.status) {
                     const cached = await storage.read(`snapshot.${deviceScope}.${slug}`, null);
                     if (cached) {
-                        setParticipant(cached.workflow.people.find((p) => p.mine && !p.inactive)?.id);
+                        const savedId = groupsRef.current.find((x) => x.slug === slug)?.participantId;
+                        setParticipant(cached.workflow.people.find((p) => p.id === savedId && !p.inactive &&
+                            (session ? p.mine : !p.accountLinked))?.id
+                            ?? cached.workflow.people.find((p) => p.mine && !p.inactive)?.id);
                         const snapshot={ ...cached, offline:true };setData(snapshot);return snapshot;
                     }
                 }
@@ -419,6 +425,8 @@ function Main() {
     const needsIdentity = (screen === "group" || screen === "expense") &&
         !!data &&
         !data.offline &&
+        !data.workflow.people.some((p) => p.id === current?.participantId && !p.inactive &&
+            (session ? p.mine : !p.accountLinked)) &&
         !data.workflow.people.some((p) => p.mine && !p.inactive);
     const groupList = (limit) => (limit
         ? groups.filter((g) => !g.archived).slice(0, limit)
@@ -573,12 +581,16 @@ function Main() {
                   </Page>)}
               {needsIdentity &&
                 data &&
-                data.group.accessType !== "REGISTERED_ONLY" && (<IdentityScreen key={data.group.slug} group={data.group} workflow={data.workflow} run={run} leave={() => nav("groups")} done={async (id) => {
+                data.group.accessType !== "REGISTERED_ONLY" && (<IdentityScreen key={data.group.slug} group={data.group} workflow={data.workflow} run={run} guest={!session} leave={() => nav("groups")} done={async (id) => {
                     setParticipant(id);
+                    const person = data.group.people.find((x) => x.id === id);
+                    await persistGroups(groupsRef.current.map((x) => x.slug === data.group.slug
+                        ? { ...x, participantId: id, participantName: person?.name }
+                        : x));
                     await refresh();
                     setTab("overview");
                 }}/>)}
-              {screen === "group" && data && !needsIdentity && (<GroupScreen key={data.group.slug} data={data} tab={tab} setTab={setTab} run={run} refresh={refresh} participantId={current?.participantId} choose={async (id) => {
+              {screen === "group" && data && !needsIdentity && (<GroupScreen key={data.group.slug} data={data} tab={tab} setTab={setTab} run={run} refresh={refresh} participantId={current?.participantId} guest={!session} choose={async (id) => {
                     await api.claim(data.group.slug, id);
                     setParticipant(id);
                     const person = data.group.people.find((x) => x.id === id);
