@@ -235,6 +235,10 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(body),
     }),
+  deleteExpense: (slug: string, expenseId: string) =>
+    request<Group>(`/groups/${slug}/expenses/${expenseId}`, {
+      method: "DELETE",
+    }),
   workflow: (slug: string, opts: { background?: boolean } = {}) => request<Workflow>(`/groups/${slug}/workflow`, undefined, { background: !!opts.background }),
   claim: (slug:string,personId:string)=>request(`/groups/${slug}/workflow/identity`,{method:"POST",body:JSON.stringify({personId})}),
   /** "Nema me na popisu": doda novo ime u grupu i poveže ga s ovim uređajem (isto kao Expo). */

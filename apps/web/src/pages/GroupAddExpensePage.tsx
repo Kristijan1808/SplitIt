@@ -4,6 +4,7 @@ import {takePendingScan} from "../pendingScan";
 import {mergeScannedItems} from "../billMerge";
 import {CurrencyPicker, loadCurrencies} from "../components/CurrencyPicker";
 import {CategoryIcon,inferCategory,labels,type Category} from "../components/ExpenseCategory";
+import { ConfirmationModal } from "../components/ConfirmationModal";
 import {getWhoAmI,saveWhoAmI} from "../storage";
 import "../styles/receiptParity.css";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -140,6 +141,7 @@ export const GroupAddExpensePage = () => {
   const [actionError, setActionError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
   const [parsingBill, setParsingBill] = useState(false);
   const [billImageFile, setBillImageFile] = useState<File | null>(null);
   const [billParseRetryAvailable, setBillParseRetryAvailable] = useState(false);
@@ -493,6 +495,21 @@ export const GroupAddExpensePage = () => {
     void parseBillImage(billImageFile, 2);
   };
 
+  const deleteExpense = async () => {
+    if (!group || !editingExpense || group.locked || saving) return;
+    setDeleteConfirmationOpen(false);
+    setActionError("");
+    try {
+      setSaving(true);
+      await api.deleteExpense(slug, editingExpense.id);
+      navigate(`/g/${slug}`);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : t("somethingWentWrong"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const saveDraftBill = async () => {
     if (!group || group.locked || saving) return;
     if(saved){navigate(`/g/${slug}`);return;}
@@ -813,7 +830,19 @@ export const GroupAddExpensePage = () => {
       {actionError && <div className="toastError">{actionError}</div>}
 
       <div className="zTop zExpenseTop"><Link className="zBack" to={`/g/${slug}`} aria-label={t("backToGroup")}>&#8249;</Link>
-        <h1 className="zH2" style={{ flex: 1, textAlign: "center" }}>{editingExpense ? t("editExpense") : t("newExpense")}</h1><span style={{ width: 44 }} /></div>
+        <h1 className="zH2" style={{ flex: 1, textAlign: "center" }}>{editingExpense ? t("editExpense") : t("newExpense")}</h1>
+        {editingExpense ? <button className="zExpenseDelete" type="button" aria-label={t("deleteExpense")} title={t("deleteExpense")} disabled={group.locked || saving} onClick={() => setDeleteConfirmationOpen(true)}><Trash2 size={19} /></button> : <span style={{ width: 44 }} />}
+      </div>
+      <ConfirmationModal
+        open={deleteConfirmationOpen}
+        title={t("deleteExpenseConfirmationTitle")}
+        message={t("deleteExpenseConfirmationMessage")}
+        confirmLabel={t("deleteExpense")}
+        cancelLabel={t("cancel")}
+        danger
+        onConfirm={() => void deleteExpense()}
+        onCancel={() => setDeleteConfirmationOpen(false)}
+      />
 
       <div className="zExpGrid">
       <section className="card formCard">

@@ -67,6 +67,10 @@
 /* ===== novi trošak (GroupAddExpensePage) ===== */
 .fl .page.wide:has(.zExpenseTop){padding-bottom:150px;max-width:760px}
 .zExpenseTop{margin-bottom:8px}.zExpenseTop .zH2{font-size:17px}
+.zExpenseDelete{width:44px;height:44px;flex:none;display:inline-grid;place-items:center;border:0;border-radius:50%;background:var(--panel-bg);color:var(--danger,#b42318);box-shadow:var(--shadow-card);cursor:pointer}
+.zExpenseDelete:hover{background:var(--tint)}
+.zExpenseDelete:disabled{opacity:.5;cursor:not-allowed}
+.zExpenseDelete:focus-visible{outline:2px solid var(--green-500);outline-offset:2px}
 .fl .page.wide .card.formCard{background:transparent;box-shadow:none;padding:0}
 .fl .page.wide .sectionHeaderWithButton{margin-bottom:6px}
 .fl .page.wide .expenseModeSelector{display:grid;grid-template-columns:1fr 1fr;gap:10px}
