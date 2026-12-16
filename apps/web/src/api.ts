@@ -99,6 +99,64 @@ export type DraftExpense = {
   items: DraftExpenseItem[];
 };
 
+export type AdminSubscriptionScope = "USER" | "GROUP";
+export type SubscriptionActionName = "BILL_IMAGE_PARSE";
+export type SubscriptionPermission = {
+  action: SubscriptionActionName;
+  allowed: boolean;
+  reason?: "SUBSCRIPTION_REQUIRED" | "SUBSCRIPTION_LIMIT_REACHED";
+  dailyRemaining: number | null;
+  weeklyRemaining: number | null;
+  monthlyRemaining: number | null;
+  totalRequests: number;
+};
+export type AdminSubscriptionCapability = {
+  action: SubscriptionActionName;
+  dailyLimit: number | null;
+  weeklyLimit: number | null;
+  monthlyLimit: number | null;
+};
+export type AdminSubscriptionPrice = {
+  id: string;
+  offerId: string;
+  amount: string | number;
+  currency: string;
+  durationDays: number;
+  active: boolean;
+  createdAt: string;
+};
+export type AdminSubscriptionOffer = {
+  id: string;
+  key: string;
+  name: string;
+  scope: AdminSubscriptionScope;
+  description: string | null;
+  active: boolean;
+  prices: AdminSubscriptionPrice[];
+  capabilities: AdminSubscriptionCapability[];
+};
+export type AdminSubscription = {
+  id: string;
+  status: "ACTIVE" | "REVOKED";
+  startsAt: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  createdAt: string;
+  price: AdminSubscriptionPrice & {
+    offer: Pick<AdminSubscriptionOffer, "id" | "key" | "name" | "scope">;
+  };
+  user: { id: string; username: string; email: string | null } | null;
+  group: { id: string; name: string; slug: string } | null;
+  createdBy: { id: string; username: string } | null;
+  actionCounters: Array<{
+    action: SubscriptionActionName;
+    totalRequests: number;
+    dailyRequests: number;
+    weeklyRequests: number;
+    monthlyRequests: number;
+  }>;
+};
+
 // Bez kose crte na kraju, inače nastaju adrese poput "…ms//guest-session".
 const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:4000").replace(/\/+$/, "");
 
@@ -117,14 +175,16 @@ async function responseJson<T>(response: Response): Promise<T> {
     };
     const raw = error.error ?? error.message ?? "Request failed";
     const text = known[raw] ? String(messages[known[raw]]) : raw;
+    const code = error.code as string | undefined;
     // Kod 403 prikaži stvarni razlog sa servera (npr. „Ponovno se pridruži grupi kodom i lozinkom.”), a ne općenitu poruku.
-    if (response.status === 403) {
+    if (response.status === 403 && !["SUBSCRIPTION_REQUIRED", "SUBSCRIPTION_LIMIT_REACHED"].includes(code ?? "")) {
       showToast(raw && raw !== "Request failed" && raw !== "Forbidden" ? text : messages.forbiddenAction);
     } else if (response.status === 401 && response.headers.get("X-SplitIt-Auth") !== "expired") {
       showToast(messages.unauthorizedMessage);
     }
-    const requestError = new Error(text) as Error & { status: number };
+    const requestError = new Error(text) as Error & { status: number; code?: string };
     requestError.status = response.status;
+    requestError.code = code;
     throw requestError;
   }
 
@@ -270,25 +330,44 @@ export const api = {
       `/groups/${slug}/${finalized ? "expenses" : "draft-expenses"}/${id}/items/${itemId}/mine`,
       { method: "PATCH", body: JSON.stringify(typeof selected === "number" ? { units: selected } : { selected }) },
     ),
-  parseBillImage: async (file: File, attempt = 1): Promise<{ items: ParsedBillItem[]; merchant?: string | null; currency?: string | null }> => {
+  subscriptionPermission: (groupSlug: string) =>
+    request<SubscriptionPermission>(
+      `/subscriptions/permission?action=BILL_IMAGE_PARSE&groupSlug=${encodeURIComponent(groupSlug)}`,
+      undefined,
+      { background: true },
+    ),
+  parseBillImage: async (file: File, groupSlug: string, attempt = 1): Promise<{
+    items: ParsedBillItem[];
+    merchant?: string | null;
+    currency?: string | null;
+    incomplete?: boolean;
+    unrecognizedItemCount?: number;
+  }> => {
     startApiLoading();
 
     try {
       const token = legacyCredential();
       const guest = await guestToken();
+      const participantId = getWhoAmI(groupSlug)?.participantId;
       const formData = new FormData();
       formData.append("file", file);
       formData.append("attempt", String(attempt));
       formData.append("language", getStoredLanguage());
+      formData.append("action", "BILL_IMAGE_PARSE");
+      formData.append("groupSlug", groupSlug);
 
       const response = await fetch(`${API_URL}/ai/parse-bill`, {
         method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        headers: {
+          "X-SplitIt-Guest-Token": guest,
+          "X-SplitIt-Language": getStoredLanguage(),
+          ...(participantId ? { "X-SplitIt-Participant-Id": participantId } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: formData,
       });
       if (adoptAuthHeaders(response, token)) showToast(translations[getStoredLanguage()].sessionExpired);
-
-      return responseJson<{ items: ParsedBillItem[]; merchant?: string | null; currency?: string | null }>(response);
+      return responseJson(response);
     } finally {
       endApiLoading();
     }
@@ -414,6 +493,41 @@ export const api = {
 
   getHistory: (slug: string) =>
     request<HistoryItem[]>(`/groups/${slug}/history`),
+  administration: {
+    checkAccess: () => request<{ ok: boolean }>("/administration"),
+    listOffers: () => request<{ offers: AdminSubscriptionOffer[] }>("/administration/offers"),
+    createOffer: (body: { key: string; name: string; scope: AdminSubscriptionScope; description?: string }) =>
+      request<{ offer: AdminSubscriptionOffer }>("/administration/offers", { method: "POST", body: JSON.stringify(body) }),
+    updateOffer: (id: string, body: { name?: string; description?: string | null; active?: boolean }) =>
+      request<{ offer: AdminSubscriptionOffer }>(`/administration/offers/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) }),
+    updateOfferCapability: (id: string, body: {
+      action: SubscriptionActionName;
+      enabled: boolean;
+      dailyLimit: number | null;
+      weeklyLimit: number | null;
+      monthlyLimit: number | null;
+    }) => request<{ capability: AdminSubscriptionCapability | null }>(
+      `/administration/offers/${encodeURIComponent(id)}/capability`,
+      { method: "PUT", body: JSON.stringify(body) },
+    ),
+    createPrice: (offerId: string, body: { amount: number; currency: string; durationDays: number }) =>
+      request<{ price: AdminSubscriptionPrice }>(`/administration/offers/${encodeURIComponent(offerId)}/prices`, { method: "POST", body: JSON.stringify(body) }),
+    searchUsers: (query: string) =>
+      request<{ users: Array<{ id: string; username: string; email: string | null }> }>(`/administration/users?q=${encodeURIComponent(query)}`),
+    searchGroups: (query: string) =>
+      request<{ groups: Array<{ id: string; name: string; slug: string }> }>(`/administration/groups?q=${encodeURIComponent(query)}`),
+    listSubscriptions: () => request<{ subscriptions: AdminSubscription[] }>("/administration/subscriptions"),
+    grantSubscription: (body: { priceId: string; targetId: string }) =>
+      request<{ subscription: AdminSubscription }>("/administration/subscriptions", { method: "POST", body: JSON.stringify(body) }),
+    revokeSubscription: (id: string) =>
+      request<{ subscription: AdminSubscription }>(`/administration/subscriptions/${encodeURIComponent(id)}/revoke`, { method: "POST" }),
+    listAudit: () => request<{ logs: Array<{
+      id: string; action: string; details: unknown; createdAt: string;
+      actor: { username: string } | null;
+      offer: { key: string; name: string } | null;
+      price: { amount: string | number; currency: string; durationDays: number } | null;
+    }> }>("/administration/audit"),
+  },
 };
 
 async function authRequest<T>(path: string, body: unknown): Promise<T> {

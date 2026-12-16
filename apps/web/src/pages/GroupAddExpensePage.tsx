@@ -139,6 +139,7 @@ export const GroupAddExpensePage = () => {
   const [actor,setActor]=useState("");
   const [date,setDate]=useState(()=>new Date().toISOString().slice(0,10));
   const [actionError, setActionError] = useState("");
+  const [subscriptionGateReason, setSubscriptionGateReason] = useState<"SUBSCRIPTION_REQUIRED" | "SUBSCRIPTION_LIMIT_REACHED" | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
@@ -396,16 +397,25 @@ export const GroupAddExpensePage = () => {
 };
 
   const parseBillImage = async (file: File, attempt: number) => {
+    let requestStarted = false;
     try {
-      setParsingBill(true);
       setActionError("");
+      const permission = await api.subscriptionPermission(slug);
+      if (!permission.allowed) {
+        setSubscriptionGateReason(permission.reason ?? "SUBSCRIPTION_REQUIRED");
+        return;
+      }
 
-      const result = await api.parseBillImage(file, attempt);
+      requestStarted = true;
+      setParsingBill(true);
+
+      const result = await api.parseBillImage(file, slug, attempt);
 
       if (result.items.length === 0) {
         setActionError(t("billNoItemsRecognized"));
         return;
       }
+      if (result.incomplete) setActionError(t("billPartialRecognitionWarning"));
 
       // Valuta s računa: novi račun u drugoj valuti ne spaja se s već skeniranim stavkama.
       const detected = result.currency ?? null;
@@ -440,6 +450,13 @@ export const GroupAddExpensePage = () => {
       const merchant = result.merchant?.trim();
       if (merchant) setNote((current) => (current.trim() ? current : merchant));
     } catch (error) {
+      const code = error && typeof error === "object" && "code" in error
+        ? (error as { code?: string }).code
+        : undefined;
+      if (code === "SUBSCRIPTION_REQUIRED" || code === "SUBSCRIPTION_LIMIT_REACHED") {
+        setSubscriptionGateReason(code);
+        return;
+      }
       setActionError(
         error instanceof Error
           ? error.message
@@ -447,11 +464,13 @@ export const GroupAddExpensePage = () => {
       );
     } finally {
       setParsingBill(false);
-      if (attempt === 1) {
-        setBillParseRetryAvailable(true);
-      } else {
-        setBillParseRetryAvailable(false);
-        setBillParseRetryUsed(true);
+      if (requestStarted) {
+        if (attempt === 1) {
+          setBillParseRetryAvailable(true);
+        } else {
+          setBillParseRetryAvailable(false);
+          setBillParseRetryUsed(true);
+        }
       }
     }
   };
@@ -842,6 +861,15 @@ export const GroupAddExpensePage = () => {
         danger
         onConfirm={() => void deleteExpense()}
         onCancel={() => setDeleteConfirmationOpen(false)}
+      />
+      <ConfirmationModal
+        open={subscriptionGateReason !== null}
+        title={subscriptionGateReason === "SUBSCRIPTION_LIMIT_REACHED" ? t("subscriptionQuotaReachedTitle") : t("subscriptionRequiredTitle")}
+        message={<>{subscriptionGateReason === "SUBSCRIPTION_LIMIT_REACHED" ? t("subscriptionQuotaReachedMessage") : t("subscriptionRequiredMessage")}{" "}<Link to="/subscriptions" onClick={() => setSubscriptionGateReason(null)}>{t("subscriptions")}</Link></>}
+        confirmLabel={t("viewSubscriptionPlans")}
+        cancelLabel={t("cancel")}
+        onConfirm={() => { setSubscriptionGateReason(null); navigate("/subscriptions"); }}
+        onCancel={() => setSubscriptionGateReason(null)}
       />
 
       <div className="zExpGrid">

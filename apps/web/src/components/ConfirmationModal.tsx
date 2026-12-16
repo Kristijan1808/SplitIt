@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import { AlertTriangle, X } from "lucide-react";
+import type { ReactNode } from "react";
 import "./ConfirmationModal.css";
 
 type ConfirmationModalProps = {
   open: boolean;
   title: string;
-  message: string;
+  message: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   onConfirm: () => void;

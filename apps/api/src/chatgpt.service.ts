@@ -37,7 +37,13 @@ export class ChatGptService {
     image: Buffer,
     mimeType: string,
     attempt = 1
-  ): Promise<ParsedBillItem[] & { merchant?: string | null; currency?: string | null }> => {
+  ): Promise<{
+    items: ParsedBillItem[];
+    incomplete: boolean;
+    unrecognizedItemCount: number;
+    merchant: string | null;
+    currency: string | null;
+  }> => {
     if (!image.length) {
       throw new Error("The uploaded image is empty");
     }
@@ -75,7 +81,7 @@ export class ChatGptService {
                 "Do not include subtotal, tax, VAT, service charge, tip, discount totals, grand total, payment, or other summary rows as items.",
                 "If the same product appears on multiple separate lines, keep the separate lines.",
                 "Use the numeric price exactly as shown on the bill when it can be read.",
-                "Do not invent or silently omit purchase rows. If any purchase row is unreadable, set hasUnreadableItems=true; otherwise false.",
+                "Do not invent or silently omit purchase rows. Return one row for every purchase line, even when some values are unreadable: use null for unreadable name, quantity, unitPrice, or lineTotal. If any purchase row is unreadable, set hasUnreadableItems=true and set unreadableItemCount to the number of unreadable or uncertain purchase rows; otherwise set both to false and 0.",
 
                 "IMPORTANT: Always return item names using Latin script.",
                 "If an item name is written in a non-Latin script such as Japanese, Chinese, Korean, Arabic, Hebrew, Greek, Cyrillic, or another non-Latin writing system, do not return the original script.",
@@ -104,9 +110,12 @@ export class ChatGptService {
       throw new Error("ChatGPT did not return bill items");
     }
 
-    const items = validateScannedBill(response.output_parsed);
-    // Naziv trgovine putuje uz stavke (za naslov računa); stari klijenti ga ignoriraju.
-    return Object.assign(items, { merchant: cleanMerchant(response.output_parsed.merchantName), currency: cleanCurrency(response.output_parsed.currency) });
+    const scanned = validateScannedBill(response.output_parsed);
+    return {
+      ...scanned,
+      merchant: cleanMerchant(response.output_parsed.merchantName),
+      currency: cleanCurrency(response.output_parsed.currency),
+    };
   };
 }
 

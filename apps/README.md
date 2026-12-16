@@ -8,7 +8,7 @@ This version includes bill-image parsing with OpenAI.
 2. React sends the image as `multipart/form-data` to `POST /ai/parse-bill`.
 3. The API receives the image in memory and passes it to `ChatGptService`.
 4. `ChatGptService` sends the image to the OpenAI Responses API with structured JSON output.
-5. The API returns `{ items: [{ name, price }] }`.
+5. The API returns recognized items and an incomplete-result flag when some receipt lines could not be read.
 6. React replaces the current draft item rows with the recognized bill items, leaving their participant assignments empty so they can be assigned manually.
 
 The OpenAI API key is never sent to the browser.
@@ -37,6 +37,24 @@ Apply the API migrations before deploying the registered-only participant flow:
 cd api
 npx prisma migrate deploy
 ```
+
+## Subscription administration
+
+The subscription API supports account-scoped and group-scoped offers, versioned prices, manually granted/revoked subscriptions, and an audit log. A group-scoped subscription applies to the whole group. Offers are created in the administration screen; separate group offers can be added for different package variants. Price terms are configured in days (for example, 7 for a week and 30 for a month). Payments and premium-feature enforcement are not connected yet.
+
+Apply all API Prisma migrations, then promote the intended administrator directly in the database:
+
+```sql
+UPDATE users SET "isAdmin" = true WHERE username = 'your-admin-username';
+```
+
+The administration API checks this database flag on every request. To include the web route `/administration/protected` in a web build, set `VITE_ENABLE_ADMINISTRATION=true` in the web build environment; it is omitted by default. This flag only controls the UI route—the API remains protected regardless of the flag.
+
+## Subscription action limits
+
+The `BILL_IMAGE_PARSE` action is checked both before upload in the web app and again by the API before calling OpenAI. Offers can enable receipt scanning in the administration screen and set daily, weekly, and monthly limits; leave a limit blank for unlimited usage in that window. Missing capability means the action is not included. Windows reset at 00:00 UTC, on Monday 00:00 UTC, and on the first day of each UTC month. Requests are reserved transactionally so simultaneous scans cannot exceed a limit; completed and failed OpenAI attempts both count toward usage.
+
+Each subscription stores its lifetime and current-window counters. The protected administration screen shows the lifetime scan total for each subscription. Apply the additive scan-quota migration before deploying these controls.
 
 ## Install
 

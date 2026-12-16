@@ -4,7 +4,7 @@ window.addEventListener("online",uploadPending);
 window.addEventListener("focus",uploadPending);
 uploadPending();
 if(import.meta.env.PROD&&"serviceWorker" in navigator)window.addEventListener("load",()=>{navigator.serviceWorker.register("/sw.js").catch(()=>{})});
-import React, { Suspense } from "react";
+import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import "./styles.css";
@@ -29,6 +29,9 @@ const GroupPage = lazyPage("group", "GroupPage");
 const GroupAddExpensePage = lazyPage("addExpense", "GroupAddExpensePage");
 const OverallStatsPage = lazyPage("stats", "OverallStatsPage");
 const GroupStatsPage = lazyPage("stats", "GroupStatsPage");
+const AdministrationPage = import.meta.env.VITE_ENABLE_ADMINISTRATION === "true"
+  ? lazy(() => import("./pages/AdministrationPage").then(({ AdministrationPage: Page }) => ({ default: Page })))
+  : null;
 prefetchPages();
 
 const App = () => (
@@ -49,6 +52,7 @@ const App = () => (
       <Route path="/stats" element={<OverallStatsPage />} />
       <Route path="/g/:slug/stats" element={<GroupStatsPage />} />
       <Route path="/g/:slug/add-expense" element={<GroupAddExpensePage />} />
+      {AdministrationPage && <Route path="/administration/protected" element={<AdministrationPage />} />}
     </Routes></Suspense></AppFrame>
   </BrowserRouter>
 );

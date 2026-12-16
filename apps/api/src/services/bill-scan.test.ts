@@ -10,36 +10,45 @@ const receipt = () => ({
   ],
   receiptTotal: 9.4,
   hasUnreadableItems: false,
+  unreadableItemCount: 0,
 });
 test("receipt preserves two Nescafes and the 9.40 total", () => {
   const result = validateScannedBill(receipt());
-  assert.deepEqual(result[1], { name: "NESCAFE", quantity: 2, unitPrice: 2.5, price: 5 });
-  assert.equal(result.reduce((sum, item) => sum + Math.round(item.price * 100), 0), 940);
+  assert.deepEqual(result.items[1], { name: "NESCAFE", quantity: 2, unitPrice: 2.5, price: 5 });
+  assert.equal(result.items.reduce((sum, item) => sum + Math.round(item.price * 100), 0), 940);
 });
-test("rejects 1 x 2.50 = 5 instead of guessing quantity", () => {
+test("keeps other readable items when a row's quantity and total disagree", () => {
   const input = receipt(); input.items[1].quantity = 1;
-  assert.throws(() => validateScannedBill(input), /ne podudaraju/);
+  const result = validateScannedBill(input);
+  assert.equal(result.items.length, 2);
+  assert.equal(result.incomplete, true);
 });
-test("rejects 1 x 2.50 = 2.50 when receipt total is 9.40", () => {
+test("marks a total mismatch as incomplete but keeps validated lines", () => {
   const input = receipt(); input.items[1].quantity = 1; input.items[1].lineTotal = 2.5;
-  assert.throws(() => validateScannedBill(input), /Zbroj/);
+  const result = validateScannedBill(input);
+  assert.equal(result.items.length, 3);
+  assert.equal(result.incomplete, true);
 });
-test("rejects unreadable rows rather than returning an incomplete receipt", () => {
-  assert.throws(() => validateScannedBill({ ...receipt(), hasUnreadableItems: true }), /sve stavke/);
+test("returns readable lines and missing-item count when OCR reports unreadable rows", () => {
+  const result = validateScannedBill({ ...receipt(), hasUnreadableItems: true, unreadableItemCount: 2 });
+  assert.equal(result.items.length, 3);
+  assert.equal(result.incomplete, true);
+  assert.equal(result.unrecognizedItemCount, 2);
 });
-test("rejects missing values and fractional quantities with a client error", () => {
+test("skips rows with missing values and fractional whole-item quantities", () => {
   for (const value of [null, 0, 1.5, 1000]) {
     const input = receipt();
-    assert.throws(() => validateScannedBill({ ...input, items: [{ ...input.items[0], quantity: value }] }),
-      (e: any) => e.status === 400);
+    const result = validateScannedBill({ ...input, items: [{ ...input.items[0], quantity: value }] });
+    assert.equal(result.items.length, 0);
+    assert.equal(result.incomplete, true);
   }
 });
 test("cent arithmetic avoids floating point errors and keeps separate rows", () => {
   const item = { name: "A", unitPrice: 0.1, quantity: 3, lineTotal: 0.3 };
-  assert.equal(validateScannedBill({ items: [item, item], receiptTotal: 0.6, hasUnreadableItems: false }).length, 2);
+  assert.equal(validateScannedBill({ items: [item, item], receiptTotal: 0.6, hasUnreadableItems: false, unreadableItemCount: 0 }).items.length, 2);
 });
 test("unreadable receipt total does not invent a grand total", () => {
-  assert.equal(validateScannedBill({ ...receipt(), receiptTotal: null }).length, 3);
+  assert.equal(validateScannedBill({ ...receipt(), receiptTotal: null }).items.length, 3);
 });
 
 // Tommy, 30.11.: čajna kobasica 0,060 kg × 18,99 €/kg = 1,14 €, ukupno 6,30 €.
@@ -53,30 +62,31 @@ const tommy = () => ({
   ],
   receiptTotal: 6.3,
   hasUnreadableItems: false,
+  unreadableItemCount: 0,
 });
 
 test("vagana stavka (decimalna količina) postaje jedna stavka s iznosom retka", () => {
-  const items = validateScannedBill(tommy());
+  const items = validateScannedBill(tommy()).items;
   assert.deepEqual(items[3], { name: "ČAJNA KOBASIC · 0,060 × 18,99", quantity: 1, unitPrice: 1.14, price: 1.14 });
   assert.equal(items.reduce((s, i) => s + Math.round(i.price * 100), 0), 630);
 });
 
 test("vagana stavka: 1 cent zaokruživanja je dopušten, više nije", () => {
   const weighed = (lineTotal: number) => ({ ...tommy(), receiptTotal: null, items: [{ name: "SIR", quantity: 0.255, unitPrice: 9.99, lineTotal }] });
-  assert.equal(validateScannedBill(weighed(2.55))[0].price, 2.55); // 2,54745
-  assert.equal(validateScannedBill(weighed(2.54))[0].price, 2.54);
-  assert.throws(() => validateScannedBill(weighed(2.57)), (e: any) => e.status === 400 && /ne podudaraju/.test(e.message));
+  assert.equal(validateScannedBill(weighed(2.55)).items[0].price, 2.55); // 2,54745
+  assert.equal(validateScannedBill(weighed(2.54)).items[0].price, 2.54);
+  assert.equal(validateScannedBill(weighed(2.57)).items.length, 0);
 });
 
 test("decimalna količina i dalje mora imati smislen iznos", () => {
   for (const quantity of [-0.5, 1000.5, Number.NaN]) {
-    assert.throws(() => validateScannedBill({ ...tommy(), receiptTotal: null, items: [{ name: "X", quantity, unitPrice: 2, lineTotal: 1 }] }), (e: any) => e.status === 400);
+    assert.equal(validateScannedBill({ ...tommy(), receiptTotal: null, items: [{ name: "X", quantity, unitPrice: 2, lineTotal: 1 }] }).items.length, 0);
   }
-  assert.throws(() => validateScannedBill({ ...tommy(), receiptTotal: null, items: [{ name: "X", quantity: 0.5, unitPrice: 0, lineTotal: 0 }] }), (e: any) => e.status === 400);
+  assert.equal(validateScannedBill({ ...tommy(), receiptTotal: null, items: [{ name: "X", quantity: 0.5, unitPrice: 0, lineTotal: 0 }] }).items.length, 0);
 });
 
 test("1.000 je cijeli broj: normalna stavka s količinom 1", () => {
-  assert.deepEqual(validateScannedBill({ ...tommy(), receiptTotal: null, items: [{ name: "PECIVO", quantity: 1.0, unitPrice: 0.89, lineTotal: 0.89 }] })[0], { name: "PECIVO", quantity: 1, unitPrice: 0.89, price: 0.89 });
+  assert.deepEqual(validateScannedBill({ ...tommy(), receiptTotal: null, items: [{ name: "PECIVO", quantity: 1.0, unitPrice: 0.89, lineTotal: 0.89 }] }).items[0], { name: "PECIVO", quantity: 1, unitPrice: 0.89, price: 0.89 });
 });
 
 test("valuta računa: oznaka, simbol ili riječ postaju ISO oznaka; nesigurno je null", async () => {

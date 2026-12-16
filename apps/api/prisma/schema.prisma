@@ -13,6 +13,35 @@ enum GroupAccessType {
   MIXED
 }
 
+enum SubscriptionScope {
+  USER
+  GROUP
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum SubscriptionAction {
+  BILL_IMAGE_PARSE
+}
+
+enum SubscriptionActionRequestStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+enum SubscriptionAuditAction {
+  OFFER_CREATED
+  OFFER_UPDATED
+  PRICE_CREATED
+  PRICE_DEACTIVATED
+  SUBSCRIPTION_GRANTED
+  SUBSCRIPTION_REVOKED
+}
+
 model User {
   id           String   @id @default(uuid())
   username     String   @unique
@@ -22,12 +51,19 @@ model User {
   avatarImage   String?
   /// Valute koje korisnik želi vidjeti na vrhu odabira (ISO 4217, npr. EUR, HUF).
   preferredCurrencies String[] @default([])
+  isAdmin      Boolean  @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   ownedGroups Group[]       @relation("GroupOwner")
   memberships GroupMember[]
   people      Person[]
+  createdSubscriptionOffers SubscriptionOffer[] @relation("SubscriptionOfferCreator")
+  createdSubscriptionPrices SubscriptionPrice[] @relation("SubscriptionPriceCreator")
+  userSubscriptions Subscription[] @relation("UserSubscriptionTarget")
+  createdSubscriptions Subscription[] @relation("SubscriptionCreator")
+  subscriptionAuditLogs SubscriptionAuditLog[] @relation("SubscriptionAuditActor")
+  subscriptionActionRequests SubscriptionActionRequest[] @relation("SubscriptionActionActor")
 
   @@map("users")
 }
@@ -57,6 +93,8 @@ model Group {
   expenses      Expense[]
   history       History[]
   draftExpenses ExpenseDraft[]
+  subscriptions Subscription[]
+  subscriptionActionRequests SubscriptionActionRequest[]
 
   @@map("groups")
 }
@@ -451,4 +489,148 @@ model FxQuote {
  expiresAt DateTime
  @@index([expiresAt])
  @@map("fx_quotes")
+}
+
+model SubscriptionOffer {
+ id              String            @id @default(uuid())
+ key             String            @unique
+ name            String
+ scope           SubscriptionScope
+ description     String?
+ active          Boolean           @default(true)
+ createdByUserId String?
+ createdAt       DateTime          @default(now())
+ updatedAt       DateTime          @updatedAt
+
+ createdBy User?                    @relation("SubscriptionOfferCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+ prices    SubscriptionPrice[]
+ capabilities SubscriptionOfferCapability[]
+ auditLogs SubscriptionAuditLog[]
+
+ @@map("subscription_offers")
+}
+
+model SubscriptionPrice {
+ id              String   @id @default(uuid())
+ offerId         String
+ amount          Decimal  @db.Decimal(12, 2)
+ currency        String   @default("EUR")
+ durationDays    Int
+ active          Boolean  @default(true)
+ createdByUserId String?
+ createdAt       DateTime @default(now())
+
+ offer        SubscriptionOffer  @relation(fields: [offerId], references: [id], onDelete: Restrict)
+ createdBy    User?              @relation("SubscriptionPriceCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+ subscriptions Subscription[]
+ auditLogs    SubscriptionAuditLog[]
+
+ @@index([offerId])
+ @@map("subscription_prices")
+}
+
+model Subscription {
+ id              String             @id @default(uuid())
+ priceId         String
+ userId          String?
+ groupId         String?
+ createdByUserId String?
+ status          SubscriptionStatus @default(ACTIVE)
+ startsAt        DateTime           @default(now())
+ expiresAt       DateTime
+ revokedAt       DateTime?
+ createdAt       DateTime           @default(now())
+
+ price      SubscriptionPrice @relation(fields: [priceId], references: [id], onDelete: Restrict)
+ user       User?             @relation("UserSubscriptionTarget", fields: [userId], references: [id], onDelete: Cascade)
+ group      Group?            @relation(fields: [groupId], references: [id], onDelete: Cascade)
+ createdBy  User?             @relation("SubscriptionCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+ auditLogs  SubscriptionAuditLog[]
+ actionCounters SubscriptionActionCounter[]
+ actionRequests SubscriptionActionRequest[]
+
+ @@index([userId, status, startsAt, expiresAt])
+ @@index([groupId, status, startsAt, expiresAt])
+ @@map("subscriptions")
+}
+
+model SubscriptionAuditLog {
+ id             String                  @id @default(uuid())
+ action         SubscriptionAuditAction
+ actorUserId    String?
+ offerId        String?
+ priceId        String?
+ subscriptionId String?
+ details        Json?
+ createdAt      DateTime                @default(now())
+
+ actor        User?              @relation("SubscriptionAuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+ offer        SubscriptionOffer? @relation(fields: [offerId], references: [id], onDelete: SetNull)
+ price        SubscriptionPrice? @relation(fields: [priceId], references: [id], onDelete: SetNull)
+ subscription Subscription?      @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+ @@index([createdAt])
+ @@index([offerId, createdAt])
+ @@index([subscriptionId, createdAt])
+ @@map("subscription_audit_logs")
+}
+
+model SubscriptionOfferCapability {
+ offerId      String
+ action       SubscriptionAction
+ dailyLimit   Int?
+ weeklyLimit  Int?
+ monthlyLimit Int?
+ createdAt    DateTime @default(now())
+ updatedAt    DateTime @updatedAt
+
+ offer SubscriptionOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+ @@id([offerId, action])
+ @@map("subscription_offer_capabilities")
+}
+
+model SubscriptionActionCounter {
+ id                 String             @id @default(uuid())
+ subscriptionId     String
+ action             SubscriptionAction
+ totalRequests      Int                @default(0)
+ dailyRequests      Int                @default(0)
+ weeklyRequests     Int                @default(0)
+ monthlyRequests    Int                @default(0)
+ pendingRequests    Int                @default(0)
+ dailyWindowStart   DateTime
+ weeklyWindowStart  DateTime
+ monthlyWindowStart DateTime
+ updatedAt          DateTime           @updatedAt
+
+ subscription Subscription               @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+ requests     SubscriptionActionRequest[]
+
+ @@unique([subscriptionId, action])
+ @@map("subscription_action_counters")
+}
+
+model SubscriptionActionRequest {
+ id             String                         @id @default(uuid())
+ requestId      String                         @unique
+ subscriptionId String
+ counterId      String
+ action         SubscriptionAction
+ actorUserId    String?
+ groupId        String
+ status         SubscriptionActionRequestStatus @default(PENDING)
+ startedAt      DateTime                       @default(now())
+ leaseExpiresAt DateTime
+ finishedAt     DateTime?
+
+ subscription Subscription                 @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+ counter      SubscriptionActionCounter    @relation(fields: [counterId], references: [id], onDelete: Cascade)
+ actor        User?                        @relation("SubscriptionActionActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+ group        Group                        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+ @@index([subscriptionId, action, status, leaseExpiresAt])
+ @@index([groupId, action, startedAt])
+ @@index([actorUserId, action, startedAt])
+ @@map("subscription_action_requests")
 }
