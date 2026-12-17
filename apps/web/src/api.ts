@@ -357,12 +357,14 @@ export const api = {
       `/groups/${slug}/${finalized ? "expenses" : "draft-expenses"}/${id}/items/${itemId}/mine`,
       { method: "PATCH", body: JSON.stringify(typeof selected === "number" ? { units: selected } : { selected }) },
     ),
+    
   subscriptionPermission: (groupSlug: string) =>
     request<SubscriptionPermission>(
       `/subscriptions/permission?action=BILL_IMAGE_PARSE&groupSlug=${encodeURIComponent(groupSlug)}`,
       undefined,
       { background: true },
     ),
+
   parseBillImage: async (file: File, groupSlug: string, attempt = 1): Promise<{
     items: ParsedBillItem[];
     merchant?: string | null;

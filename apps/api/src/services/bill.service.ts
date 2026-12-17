@@ -12,18 +12,20 @@ export class BillService {
     let reservation: Awaited<ReturnType<typeof subscriptionQuotaService.reserve>> | undefined;
     try {
       const image = billImage(req.file, req.body?.imageBase64);
-      reservation = await subscriptionQuotaService.reserve(
-        req,
-        req.body?.action,
-        String(req.body?.groupSlug ?? ""),
-      );
+
+      // comment for now, uncomment when subscription quota is implemented
+      // reservation = await subscriptionQuotaService.reserve(
+      //   req,
+      //   req.body?.action,
+      //   String(req.body?.groupSlug ?? ""),
+      // );
       const scanned = await chatGptService.extractBillItems(
         image.buffer,
         image.mimeType,
         Number(req.body?.attempt) === 2 ? 2 : 1
       );
 
-      await subscriptionQuotaService.finish(reservation, true);
+      // await subscriptionQuotaService.finish(reservation, true);
       res.json({
         items: scanned.items,
         merchant: scanned.merchant ?? null,
