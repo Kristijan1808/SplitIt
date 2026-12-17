@@ -162,6 +162,21 @@ export type AdminUserRecord = {
   email: string | null;
   isAdmin: boolean;
   createdAt: string;
+  subscriptions: Array<{
+    id: string;
+    status: "ACTIVE" | "REVOKED";
+    startsAt: string;
+    expiresAt: string;
+    revokedAt: string | null;
+    createdAt: string;
+    price: {
+      id: string;
+      amount: string | number;
+      currency: string;
+      durationDays: number;
+      offer: Pick<AdminSubscriptionOffer, "id" | "key" | "name" | "scope">;
+    };
+  }>;
 };
 export type AdminGroupRecord = {
   id: string;
@@ -170,8 +185,16 @@ export type AdminGroupRecord = {
   accessType: string;
   locked: boolean;
   archived: boolean;
+  currency: string;
   createdAt: string;
   owner: { id: string; username: string } | null;
+  people: Array<{
+    id: string;
+    name: string;
+    inactive: boolean;
+    user: { id: string; username: string; email: string | null } | null;
+  }>;
+  expenseTotal: { amount: number; currency: string };
 };
 
 // Bez kose crte na kraju, inače nastaju adrese poput "…ms//guest-session".

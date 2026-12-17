@@ -266,14 +266,43 @@ export class AdministrationService {
             { email: { contains: query, mode: "insensitive" } },
           ],
         } : {},
-        select: { id: true, username: true, email: true, isAdmin: true, createdAt: true },
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          isAdmin: true,
+          createdAt: true,
+          userSubscriptions: {
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+            select: {
+              id: true,
+              status: true,
+              startsAt: true,
+              expiresAt: true,
+              revokedAt: true,
+              createdAt: true,
+              price: {
+                select: {
+                  id: true,
+                  amount: true,
+                  currency: true,
+                  durationDays: true,
+                  offer: { select: { id: true, key: true, name: true, scope: true } },
+                },
+              },
+            },
+          },
+        },
         orderBy: [{ username: "asc" }, { id: "asc" }],
         take: limit + 1,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       });
       const hasMore = users.length > limit;
       const page = users.slice(0, limit);
-      return res.json({ users: page, nextCursor: hasMore ? page.at(-1)?.id ?? null : null });
+      return res.json({
+        users: page.map(({ userSubscriptions, ...user }) => ({ ...user, subscriptions: userSubscriptions })),
+        nextCursor: hasMore ? page.at(-1)?.id ?? null : null,
+      });
     } catch (error) {
       next(error);
     }
@@ -298,8 +327,18 @@ export class AdministrationService {
           accessType: true,
           locked: true,
           archived: true,
+          currency: true,
           createdAt: true,
           owner: { select: { id: true, username: true } },
+          people: {
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            select: {
+              id: true,
+              name: true,
+              inactive: true,
+              user: { select: { id: true, username: true, email: true } },
+            },
+          },
         },
         orderBy: [{ name: "asc" }, { id: "asc" }],
         take: limit + 1,
@@ -307,7 +346,21 @@ export class AdministrationService {
       });
       const hasMore = groups.length > limit;
       const page = groups.slice(0, limit);
-      return res.json({ groups: page, nextCursor: hasMore ? page.at(-1)?.id ?? null : null });
+      const expenseTotals = page.length
+        ? await prisma.expense.groupBy({
+            by: ["groupId"],
+            where: { groupId: { in: page.map((group) => group.id) }, deletedAt: null },
+            _sum: { totalAmount: true },
+          })
+        : [];
+      const totalsByGroup = new Map(expenseTotals.map(({ groupId, _sum }) => [groupId, Number(_sum.totalAmount ?? 0)]));
+      return res.json({
+        groups: page.map((group) => ({
+          ...group,
+          expenseTotal: { amount: totalsByGroup.get(group.id) ?? 0, currency: group.currency },
+        })),
+        nextCursor: hasMore ? page.at(-1)?.id ?? null : null,
+      });
     } catch (error) {
       next(error);
     }

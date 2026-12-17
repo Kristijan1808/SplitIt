@@ -71,9 +71,11 @@ test("price updates deactivate the previous matching price, create a version and
 test("user and group administration lists use cursors and select only safe fields", async () => {
   const originalUserFindMany = prisma.user.findMany;
   const originalGroupFindMany = prisma.group.findMany;
+  const originalExpenseGroupBy = prisma.expense.groupBy;
   const service = new AdministrationService();
   const userArgs: any[] = [];
   const groupArgs: any[] = [];
+  const expenseArgs: any[] = [];
   const makeResponse = () => {
     const result: { body: any } = { body: undefined };
     const res = {
@@ -87,11 +89,22 @@ test("user and group administration lists use cursors and select only safe field
 
   (prisma.user as any).findMany = async (args: unknown) => {
     userArgs.push(args);
-    return [{ id: "user-1" }, { id: "user-2" }];
+    return [
+      { id: "user-1", userSubscriptions: [{ id: "subscription-1", status: "ACTIVE" }] },
+      { id: "user-2", userSubscriptions: [] },
+    ];
   };
   (prisma.group as any).findMany = async (args: unknown) => {
     groupArgs.push(args);
-    return [{ id: "group-1" }, { id: "group-2" }];
+    return [
+      { id: "group-1", currency: "EUR", people: [{ id: "person-1", name: "Ana", inactive: false }] },
+      { id: "group-2", currency: "USD", people: [] },
+      { id: "group-3", currency: "EUR", people: [] },
+    ];
+  };
+  (prisma.expense as any).groupBy = async (args: unknown) => {
+    expenseArgs.push(args);
+    return [{ groupId: "group-1", _sum: { totalAmount: { toString: () => "42.50" } } }];
   };
 
   try {
@@ -102,6 +115,9 @@ test("user and group administration lists use cursors and select only safe field
       (() => { throw new Error("Unexpected next()"); }) as any,
     );
     assert.equal(users.result.body.nextCursor, "user-1");
+    assert.deepEqual(users.result.body.users[0].subscriptions, [{ id: "subscription-1", status: "ACTIVE" }]);
+    assert.equal("userSubscriptions" in users.result.body.users[0], false);
+    assert.ok(userArgs[0].select.userSubscriptions);
     assert.equal(userArgs[0].take, 2);
     assert.deepEqual(userArgs[0].cursor, { id: "user-0" });
     assert.equal(userArgs[0].skip, 1);
@@ -109,20 +125,26 @@ test("user and group administration lists use cursors and select only safe field
 
     const groups = makeResponse();
     await service.searchGroups(
-      { query: { q: "family", limit: "1", cursor: "group-0" } } as any,
+      { query: { q: "family", limit: "2", cursor: "group-0" } } as any,
       groups.res,
       (() => { throw new Error("Unexpected next()"); }) as any,
     );
-    assert.equal(groups.result.body.nextCursor, "group-1");
-    assert.equal(groupArgs[0].take, 2);
+    assert.equal(groups.result.body.nextCursor, "group-2");
+    assert.deepEqual(groups.result.body.groups[0].people, [{ id: "person-1", name: "Ana", inactive: false }]);
+    assert.deepEqual(groups.result.body.groups[0].expenseTotal, { amount: 42.5, currency: "EUR" });
+    assert.deepEqual(groups.result.body.groups[1].expenseTotal, { amount: 0, currency: "USD" });
+    assert.equal(groupArgs[0].take, 3);
     assert.deepEqual(groupArgs[0].cursor, { id: "group-0" });
     assert.equal(groupArgs[0].skip, 1);
+    assert.deepEqual(expenseArgs[0].where, { groupId: { in: ["group-1", "group-2"] }, deletedAt: null });
+    assert.ok(groupArgs[0].select.people);
     assert.deepEqual(Object.keys(groupArgs[0].select).sort(), [
-      "accessType", "archived", "createdAt", "id", "locked", "name", "owner", "slug",
+      "accessType", "archived", "createdAt", "currency", "id", "locked", "name", "owner", "people", "slug",
     ]);
   } finally {
     (prisma.user as any).findMany = originalUserFindMany;
     (prisma.group as any).findMany = originalGroupFindMany;
+    (prisma.expense as any).groupBy = originalExpenseGroupBy;
   }
 });
 

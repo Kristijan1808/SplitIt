@@ -21,6 +21,12 @@
 .administrationTable th,.administrationTable td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .administrationTable th{color:var(--gray);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
 .administrationTable small{display:block;color:var(--gray);font-size:11px}
+.administrationDetails summary{color:var(--accent);cursor:pointer;font-weight:700}
+.administrationDetails summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.administrationDetailList{display:grid;gap:7px;min-width:190px;margin:9px 0 0;padding:0;list-style:none}
+.administrationDetailList li{display:grid;justify-items:start;gap:3px;padding:8px;border-radius:8px;background:var(--page-bg)}
+.administrationDetailList li strong{overflow-wrap:anywhere}
+.administrationDetailList li small{overflow-wrap:anywhere}
 .administrationBadge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:var(--page-bg);color:var(--gray);font-size:11px;font-weight:700;white-space:nowrap}
 .administrationBadge.isActive{background:var(--tint);color:var(--accent)}
 .administrationOfferList{display:grid;gap:12px}

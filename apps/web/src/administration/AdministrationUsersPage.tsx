@@ -54,7 +54,7 @@ export function AdministrationUsersPage() {
       <div className="administrationSectionHeading">
         <div>
           <h2>{text("Users", "Korisnici")}</h2>
-          <p className="zMuted">{text("Account details and admin access. Passwords and credentials are never shown.", "Podaci o računima i administratorskom pristupu. Lozinke i vjerodajnice nisu prikazane.")}</p>
+          <p className="zMuted">{text("Account details, admin access, and subscriptions. Passwords and credentials are never shown.", "Podaci o računima, administratorskom pristupu i pretplatama. Lozinke i vjerodajnice nisu prikazane.")}</p>
         </div>
       </div>
       <form className="administrationSearch" onSubmit={search}>
@@ -70,6 +70,7 @@ export function AdministrationUsersPage() {
           <thead><tr>
             <th>{text("Username", "Korisničko ime")}</th>
             <th>{text("Email", "E-pošta")}</th>
+            <th>{text("Subscriptions", "Pretplate")}</th>
             <th>{text("Role", "Uloga")}</th>
             <th>{text("Created", "Stvoren")}</th>
           </tr></thead>
@@ -77,10 +78,25 @@ export function AdministrationUsersPage() {
             {users.map((user) => <tr key={user.id}>
               <td>{user.username}</td>
               <td>{user.email || "—"}</td>
+              <td>
+                {user.subscriptions.length
+                  ? <details className="administrationDetails">
+                    <summary>{user.subscriptions.length} {text("subscriptions", "pretplata")}</summary>
+                    <ul className="administrationDetailList">{user.subscriptions.map((subscription) => <li key={subscription.id}>
+                      <strong>{subscription.price.offer.name}</strong>
+                      <span className={`administrationBadge${subscription.status === "ACTIVE" ? " isActive" : ""}`}>
+                        {subscription.status === "ACTIVE" ? text("Active", "Aktivna") : text("Revoked", "Opozvana")}
+                      </span>
+                      <small>{subscription.price.amount} {subscription.price.currency} · {subscription.price.durationDays} {text("days", "dana")}</small>
+                      <small>{text("Expires", "Istječe")}: {new Date(subscription.expiresAt).toLocaleDateString(dateLocale)}</small>
+                    </li>)}</ul>
+                  </details>
+                  : "—"}
+              </td>
               <td><span className={`administrationBadge${user.isAdmin ? " isActive" : ""}`}>{user.isAdmin ? text("Admin", "Admin") : text("User", "Korisnik")}</span></td>
               <td>{new Date(user.createdAt).toLocaleDateString(dateLocale)}</td>
             </tr>)}
-            {!loading && users.length === 0 && <tr><td colSpan={4}>{text("No users found.", "Nema pronađenih korisnika.")}</td></tr>}
+            {!loading && users.length === 0 && <tr><td colSpan={5}>{text("No users found.", "Nema pronađenih korisnika.")}</td></tr>}
           </tbody>
         </table>
       </div>

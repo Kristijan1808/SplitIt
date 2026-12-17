@@ -54,7 +54,7 @@ export function AdministrationGroupsPage() {
       <div className="administrationSectionHeading">
         <div>
           <h2>{text("Groups", "Grupe")}</h2>
-          <p className="zMuted">{text("Group details and owner. Invite codes and private keys are never shown.", "Podaci o grupama i vlasniku. Pozivni kodovi i privatni ključevi nisu prikazani.")}</p>
+          <p className="zMuted">{text("Group participants and expense totals. Invite codes and private keys are never shown.", "Sudionici grupa i ukupni iznosi računa. Pozivni kodovi i privatni ključevi nisu prikazani.")}</p>
         </div>
       </div>
       <form className="administrationSearch" onSubmit={search}>
@@ -70,6 +70,8 @@ export function AdministrationGroupsPage() {
           <thead><tr>
             <th>{text("Group", "Grupa")}</th>
             <th>{text("Owner", "Vlasnik")}</th>
+            <th>{text("Participants", "Sudionici")}</th>
+            <th>{text("Total expenses", "Ukupno računi")}</th>
             <th>{text("Access", "Pristup")}</th>
             <th>{text("Status", "Status")}</th>
             <th>{text("Created", "Stvorena")}</th>
@@ -78,11 +80,24 @@ export function AdministrationGroupsPage() {
             {groups.map((group) => <tr key={group.id}>
               <td><strong>{group.name}</strong><small>{group.slug}</small></td>
               <td>{group.owner?.username ?? "—"}</td>
+              <td>
+                <details className="administrationDetails">
+                  <summary>{group.people.length} {text("participants", "sudionika")}</summary>
+                  {group.people.length
+                    ? <ul className="administrationDetailList">{group.people.map((person) => <li key={person.id}>
+                      <strong>{person.name}</strong>
+                      {person.user && <small>{person.user.username}{person.user.email ? ` · ${person.user.email}` : ""}</small>}
+                      {person.inactive && <span className="administrationBadge">{text("Inactive", "Neaktivan")}</span>}
+                    </li>)}</ul>
+                    : <p className="zMuted">{text("No participants.", "Nema sudionika.")}</p>}
+                </details>
+              </td>
+              <td>{new Intl.NumberFormat(dateLocale, { maximumFractionDigits: 2 }).format(group.expenseTotal.amount)} {group.expenseTotal.currency}</td>
               <td>{group.accessType}</td>
               <td><span className={`administrationBadge${group.archived || group.locked ? "" : " isActive"}`}>{group.archived ? text("Archived", "Arhivirana") : group.locked ? text("Locked", "Zaključana") : text("Active", "Aktivna")}</span></td>
               <td>{new Date(group.createdAt).toLocaleDateString(dateLocale)}</td>
             </tr>)}
-            {!loading && groups.length === 0 && <tr><td colSpan={5}>{text("No groups found.", "Nema pronađenih grupa.")}</td></tr>}
+            {!loading && groups.length === 0 && <tr><td colSpan={7}>{text("No groups found.", "Nema pronađenih grupa.")}</td></tr>}
           </tbody>
         </table>
       </div>
