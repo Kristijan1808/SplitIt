@@ -47,7 +47,20 @@ export const translations = {
     subscriptionPerUser: "Pretplata po korisniku",
     subscriptionPerGroup: "Pretplata po grupi",
     subscriptionScopeTitle: "Odaberite način pretplate",
-    subscriptionScopeDescription: "Kada pretplate budu dostupne, moći ćete odabrati odnosi li se plan na pojedinog korisnika ili cijelu grupu.",
+    subscriptionScopeDescription: "Pregledajte aktivne ponude za pojedinačne korisnike i cijele grupe.",
+    subscriptionCatalogLoading: "Učitavanje ponuda…",
+    subscriptionCatalogError: "Nije moguće učitati ponude pretplate.",
+    subscriptionCatalogEmpty: "Trenutačno nema aktivnih ponuda.",
+    subscriptionComingSoon: "Kupnja će biti dostupna naknadno.",
+    subscriptionPriceDuration: "{days} dana",
+    subscriptionIncludedActions: "Uključene mogućnosti",
+    subscriptionActionBillImageParseName: "AI prepoznavanje računa",
+    subscriptionActionBillImageParseDescription: "Skeniranje slike računa i prepoznavanje stavki.",
+    subscriptionActionLimits: "Ograničenja",
+    subscriptionDailyLimitSummary: "Dnevno: {value}",
+    subscriptionWeeklyLimitSummary: "Tjedno: {value}",
+    subscriptionMonthlyLimitSummary: "Mjesečno: {value}",
+    subscriptionUnlimited: "neograničeno",
     themeLight: "Svijetlo",
     themeDark: "Tamno",
     language: "Jezik",
@@ -514,7 +527,20 @@ export const translations = {
     subscriptionPerUser: "Per-user subscription",
     subscriptionPerGroup: "Per-group subscription",
     subscriptionScopeTitle: "Choose how to subscribe",
-    subscriptionScopeDescription: "When subscriptions are available, you will be able to choose whether a plan applies to one user or the whole group.",
+    subscriptionScopeDescription: "Browse active offers for individual users and whole groups.",
+    subscriptionCatalogLoading: "Loading offers…",
+    subscriptionCatalogError: "Could not load subscription offers.",
+    subscriptionCatalogEmpty: "There are no active offers right now.",
+    subscriptionComingSoon: "Purchases will be available later.",
+    subscriptionPriceDuration: "{days} days",
+    subscriptionIncludedActions: "Included capabilities",
+    subscriptionActionBillImageParseName: "AI receipt recognition",
+    subscriptionActionBillImageParseDescription: "Scan receipt images and recognize their items.",
+    subscriptionActionLimits: "Limits",
+    subscriptionDailyLimitSummary: "Daily: {value}",
+    subscriptionWeeklyLimitSummary: "Weekly: {value}",
+    subscriptionMonthlyLimitSummary: "Monthly: {value}",
+    subscriptionUnlimited: "unlimited",
     themeLight: "Light",
     themeDark: "Dark",
     language: "Language",
@@ -980,7 +1006,20 @@ export const translations = {
     subscriptionPerUser: "ユーザーごとのサブスクリプション",
     subscriptionPerGroup: "グループごとのサブスクリプション",
     subscriptionScopeTitle: "契約単位を選択",
-    subscriptionScopeDescription: "サブスクリプションが利用可能になると、ユーザー単位またはグループ全体のプランを選択できます。",
+    subscriptionScopeDescription: "個人ユーザー向けとグループ全体向けの有効なプランを確認できます。",
+    subscriptionCatalogLoading: "プランを読み込み中…",
+    subscriptionCatalogError: "サブスクリプションのプランを読み込めませんでした。",
+    subscriptionCatalogEmpty: "現在、有効なプランはありません。",
+    subscriptionComingSoon: "購入機能は後日利用できるようになります。",
+    subscriptionPriceDuration: "{days}日間",
+    subscriptionIncludedActions: "含まれる機能",
+    subscriptionActionBillImageParseName: "AIレシート認識",
+    subscriptionActionBillImageParseDescription: "レシート画像をスキャンして明細を認識します。",
+    subscriptionActionLimits: "利用上限",
+    subscriptionDailyLimitSummary: "1日: {value}",
+    subscriptionWeeklyLimitSummary: "1週間: {value}",
+    subscriptionMonthlyLimitSummary: "1か月: {value}",
+    subscriptionUnlimited: "無制限",
     themeLight: "ライト",
     themeDark: "ダーク",
     language: "言語",
@@ -1446,7 +1485,20 @@ export const translations = {
     subscriptionPerUser: "Abonnement pro Nutzer",
     subscriptionPerGroup: "Abonnement pro Gruppe",
     subscriptionScopeTitle: "Abonnementumfang wählen",
-    subscriptionScopeDescription: "Sobald Abonnements verfügbar sind, kannst du wählen, ob ein Tarif für einen Nutzer oder für die gesamte Gruppe gilt.",
+    subscriptionScopeDescription: "Entdecke aktive Angebote für einzelne Nutzer und ganze Gruppen.",
+    subscriptionCatalogLoading: "Angebote werden geladen…",
+    subscriptionCatalogError: "Abonnementangebote konnten nicht geladen werden.",
+    subscriptionCatalogEmpty: "Zurzeit gibt es keine aktiven Angebote.",
+    subscriptionComingSoon: "Käufe werden später verfügbar sein.",
+    subscriptionPriceDuration: "{days} Tage",
+    subscriptionIncludedActions: "Enthaltene Funktionen",
+    subscriptionActionBillImageParseName: "KI-Belegerkennung",
+    subscriptionActionBillImageParseDescription: "Belegbilder scannen und Positionen erkennen.",
+    subscriptionActionLimits: "Limits",
+    subscriptionDailyLimitSummary: "Pro Tag: {value}",
+    subscriptionWeeklyLimitSummary: "Pro Woche: {value}",
+    subscriptionMonthlyLimitSummary: "Pro Monat: {value}",
+    subscriptionUnlimited: "unbegrenzt",
     themeLight: "Hell",
     themeDark: "Dunkel",
     language: "Sprache",
@@ -1879,6 +1931,14 @@ export const translations = {
 
 export type TranslationKey = keyof (typeof translations)["hr"];
 
+export const translateDynamicKey = (key: string, language: LanguageCode): string => {
+  const dictionary = translations[language] as Readonly<Record<string, string>>;
+  if (Object.prototype.hasOwnProperty.call(dictionary, key)) return dictionary[key];
+  const english = translations.en as Readonly<Record<string, string>>;
+  if (Object.prototype.hasOwnProperty.call(english, key)) return english[key];
+  return key;
+};
+
 const STORAGE_KEY = "splitit:locale";
 const listeners = new Set<() => void>();
 
@@ -1936,6 +1996,7 @@ export const useLanguage = () => {
     locale: getLanguageLocale(language),
     languages: languageOptions,
     t: (key: TranslationKey) => translations[language][key],
+    translateKey: (key: string) => translateDynamicKey(key, language),
     setLanguage: (nextLanguage: LanguageCode) => languageService.setLanguage(nextLanguage)
   };
 };

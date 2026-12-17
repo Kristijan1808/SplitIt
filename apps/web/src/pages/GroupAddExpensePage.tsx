@@ -401,12 +401,11 @@ export const GroupAddExpensePage = () => {
     try {
       setActionError("");
 
-      //comment for now, uncomment when subscription quota is implemented
-      // const permission = await api.subscriptionPermission(slug);
-      // if (!permission.allowed) {
-      //   setSubscriptionGateReason(permission.reason ?? "SUBSCRIPTION_REQUIRED");
-      //   return;
-      // }
+      const permission = await api.subscriptionPermission(slug);
+      if (!permission.allowed) {
+        setSubscriptionGateReason(permission.reason ?? "SUBSCRIPTION_REQUIRED");
+        return;
+      }
 
       requestStarted = true;
       setParsingBill(true);

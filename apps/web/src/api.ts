@@ -116,6 +116,11 @@ export type AdminSubscriptionCapability = {
   weeklyLimit: number | null;
   monthlyLimit: number | null;
 };
+export type SubscriptionActionMetadata = {
+  action: SubscriptionActionName;
+  nameKey: string;
+  descriptionKey: string;
+};
 export type AdminSubscriptionPrice = {
   id: string;
   offerId: string;
@@ -133,6 +138,15 @@ export type AdminSubscriptionOffer = {
   description: string | null;
   active: boolean;
   prices: AdminSubscriptionPrice[];
+  capabilities: AdminSubscriptionCapability[];
+};
+export type SubscriptionCatalogOffer = {
+  id: string;
+  key: string;
+  name: string;
+  scope: AdminSubscriptionScope;
+  description: string | null;
+  prices: Array<Pick<AdminSubscriptionPrice, "id" | "amount" | "currency" | "durationDays">>;
   capabilities: AdminSubscriptionCapability[];
 };
 export type AdminSubscription = {
@@ -155,6 +169,11 @@ export type AdminSubscription = {
     weeklyRequests: number;
     monthlyRequests: number;
   }>;
+};
+export type AdminSubscriptionMutation = Pick<AdminSubscription, "id" | "status" | "startsAt" | "expiresAt" | "revokedAt" | "createdAt"> & {
+  priceId: string;
+  groupId: string | null;
+  createdByUserId: string | null;
 };
 export type AdminUserRecord = {
   id: string;
@@ -545,15 +564,30 @@ export const api = {
 
   getHistory: (slug: string) =>
     request<HistoryItem[]>(`/groups/${slug}/history`),
+  subscriptionCatalog: () =>
+    request<{ offers: SubscriptionCatalogOffer[]; actions: SubscriptionActionMetadata[] }>("/subscriptions/offers"),
   administration: {
     checkAccess: () => request<{ ok: boolean }>("/administration", undefined, { background: true, suppressErrorToast: true }),
     listOffers: () => request<{ offers: AdminSubscriptionOffer[] }>("/administration/offers"),
+    listActions: () => request<{ actions: SubscriptionActionMetadata[] }>("/administration/actions"),
+    createOffer: (body: {
+      key: string;
+      name: string;
+      description: string | null;
+      scope: AdminSubscriptionScope;
+      price: { amount: number; currency: string; durationDays: number };
+      capabilities: AdminSubscriptionCapability[];
+    }) => request<{ offer: AdminSubscriptionOffer }>("/administration/offers", { method: "POST", body: JSON.stringify(body) }),
     listUsers: (params?: { q?: string; cursor?: string }) =>
       request<{ users: AdminUserRecord[]; nextCursor: string | null }>(`/administration/users${administrationQuery(params)}`),
     listGroups: (params?: { q?: string; cursor?: string }) =>
       request<{ groups: AdminGroupRecord[]; nextCursor: string | null }>(`/administration/groups${administrationQuery(params)}`),
     listSubscriptions: (params?: { cursor?: string }) =>
       request<{ subscriptions: AdminSubscription[]; nextCursor: string | null }>(`/administration/subscriptions${administrationQuery(params)}`),
+    grantSubscription: (body: { priceId: string; targetId: string }) =>
+      request<{ subscription: AdminSubscriptionMutation }>("/administration/subscriptions", { method: "POST", body: JSON.stringify(body) }),
+    revokeSubscription: (subscriptionId: string) =>
+      request<{ subscription: AdminSubscriptionMutation }>(`/administration/subscriptions/${encodeURIComponent(subscriptionId)}`, { method: "DELETE" }),
     listAudit: () => request<{ logs: Array<{
       id: string; action: string; details: unknown; createdAt: string;
       actor: { username: string } | null;

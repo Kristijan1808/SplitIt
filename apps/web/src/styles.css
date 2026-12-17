@@ -2178,6 +2178,69 @@ fieldset.accessOptions {
   color: var(--accent);
 }
 
+.subscriptionCatalog {
+  display: grid;
+  gap: 16px;
+}
+
+.subscriptionCatalog > .subscriptionScope {
+  margin-top: 0;
+}
+
+.subscriptionCatalog .subscriptionScope h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.subscriptionCatalog .subscriptionPlans {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  margin-top: 14px;
+}
+
+.subscriptionCatalog .subscriptionPlan {
+  min-height: 0;
+}
+
+.subscriptionCatalog .subscriptionPlanHeading h3 {
+  margin: 0;
+  font-size: clamp(1.2rem, 2vw, 1.5rem);
+}
+
+.subscriptionCatalog .subscriptionPlanDescription {
+  min-height: 0;
+  margin-bottom: 12px;
+}
+
+.subscriptionCatalog .subscriptionFeatureList {
+  gap: 10px;
+  margin: 0;
+  padding-top: 14px;
+}
+
+.subscriptionCatalog .subscriptionFeatureList li > span {
+  min-width: 0;
+}
+
+.subscriptionCatalog .subscriptionFeatureList small {
+  display: block;
+  margin-top: 4px;
+  color: var(--gray);
+  font-size: 0.82rem;
+}
+
+.subscriptionCatalog .subscriptionPlan h4 {
+  margin: 18px 0 0;
+  font-size: 0.92rem;
+}
+
+.subscriptionComingSoon {
+  margin: auto 0 0;
+  padding-top: 18px;
+  color: var(--gray);
+  font-size: 0.9rem;
+}
+
 .subscriptionScope {
   margin-top: 22px;
   padding: 24px;

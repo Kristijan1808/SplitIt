@@ -40,7 +40,7 @@ npx prisma migrate deploy
 
 ## Subscription administration
 
-The subscription API supports account-scoped and group-scoped offers, versioned prices, manually granted/revoked subscriptions, and an audit log. A group-scoped subscription applies to the whole group. Offers are created in the administration screen; separate group offers can be added for different package variants. Price terms are configured in days (for example, 7 for a week and 30 for a month). Payments and premium-feature enforcement are not connected yet.
+The subscription API supports user-scoped and group-scoped offers, manually granted/revoked subscriptions, and an audit log. A group-scoped subscription applies to the whole group. Administrators create immutable offers with a price and selected capabilities; offer names and descriptions are translation keys stored in the database. Add each key to every language dictionary in `web/src/i18n.ts`. The public `/subscriptions/offers` catalog lists active offers and prices by scope. Checkout and payment processing are not connected; subscriptions are granted manually by an administrator.
 
 Apply all API Prisma migrations, then promote the intended administrator directly in the database:
 
@@ -52,7 +52,7 @@ The administration API checks this database flag on every request. To include th
 
 ## Subscription action limits
 
-The `BILL_IMAGE_PARSE` action is checked both before upload in the web app and again by the API before calling OpenAI. Offers can enable receipt scanning in the administration screen and set daily, weekly, and monthly limits; leave a limit blank for unlimited usage in that window. Missing capability means the action is not included. Windows reset at 00:00 UTC, on Monday 00:00 UTC, and on the first day of each UTC month. Requests are reserved transactionally so simultaneous scans cannot exceed a limit; completed and failed OpenAI attempts both count toward usage.
+The predefined `BILL_IMAGE_PARSE` action is checked before upload in the web app and reserved again by the API before calling OpenAI. Offers can include receipt scanning and set daily, weekly, and monthly limits; leave a limit blank for unlimited usage in that window. Missing capability means the action is not included. Windows reset at 00:00 UTC, on Monday 00:00 UTC, and on the first day of each UTC month. Requests are reserved transactionally so simultaneous scans cannot exceed a limit; completed and failed OpenAI attempts both count toward usage. New action types must be implemented in code and added to the Prisma `SubscriptionAction` enum/migration before they can be offered.
 
 Each subscription stores its lifetime and current-window counters. The protected administration screen shows the lifetime scan total for each subscription. Apply the additive scan-quota migration before deploying these controls.
 

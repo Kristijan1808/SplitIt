@@ -2,19 +2,9 @@ import type { Request, Response, NextFunction } from "express";
 import { Prisma, SubscriptionAuditAction } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../core.js";
+import { SUBSCRIPTION_ACTION_NAMES } from "./subscription-action-map.js";
 
-const offerSchema = z.object({
-  key: z.string().trim().min(2).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  name: z.string().trim().min(1).max(120),
-  scope: z.enum(["USER", "GROUP"]),
-  description: z.string().trim().max(500).nullable().optional(),
-}).strict();
-
-const offerUpdateSchema = z.object({
-  name: z.string().trim().min(1).max(120).optional(),
-  description: z.string().trim().max(500).nullable().optional(),
-  active: z.boolean().optional(),
-}).strict().refine((value) => Object.keys(value).length > 0);
+const translationKeySchema = z.string().trim().min(1).max(120).regex(/^[A-Za-z][A-Za-z0-9_.-]*$/);
 
 const priceSchema = z.object({
   amount: z.number().finite().min(0).max(1_000_000_000),
@@ -23,11 +13,20 @@ const priceSchema = z.object({
 }).strict();
 
 const capabilitySchema = z.object({
-  action: z.enum(["BILL_IMAGE_PARSE"]),
-  enabled: z.boolean(),
+  action: z.enum(SUBSCRIPTION_ACTION_NAMES),
   dailyLimit: z.number().int().min(0).nullable(),
   weeklyLimit: z.number().int().min(0).nullable(),
   monthlyLimit: z.number().int().min(0).nullable(),
+}).strict();
+
+const offerSchema = z.object({
+  key: z.string().trim().min(2).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  name: translationKeySchema,
+  scope: z.enum(["USER", "GROUP"]),
+  description: translationKeySchema.nullable().optional(),
+  price: priceSchema,
+  capabilities: z.array(capabilitySchema)
+    .refine((capabilities) => new Set(capabilities.map(({ action }) => action)).size === capabilities.length),
 }).strict();
 
 const grantSchema = z.object({
@@ -70,9 +69,15 @@ export class AdministrationService {
     try {
       const data = parse(offerSchema, req.body, res);
       if (!data) return;
+      const { price, capabilities, ...offerData } = data;
       const offer = await prisma.$transaction(async (tx) => {
         const created = await tx.subscriptionOffer.create({
-          data: { ...data, createdByUserId: actorId(res) },
+          data: {
+            ...offerData,
+            createdByUserId: actorId(res),
+            prices: { create: { ...price, createdByUserId: actorId(res) } },
+            ...(capabilities.length ? { capabilities: { create: capabilities } } : {}),
+          },
           include: { prices: true, capabilities: true },
         });
         await tx.subscriptionAuditLog.create({
@@ -93,98 +98,6 @@ export class AdministrationService {
     }
   };
 
-  updateOffer = async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const data = parse(offerUpdateSchema, req.body, res);
-      if (!data) return;
-      const offerId = req.params.offerId as string;
-      const result = await prisma.$transaction(async (tx) => {
-        const prior = await tx.subscriptionOffer.findUnique({ where: { id: offerId } });
-        if (!prior) return null;
-        const offer = await tx.subscriptionOffer.update({
-          where: { id: offerId },
-          data,
-          include: { prices: true, capabilities: true },
-        });
-        await tx.subscriptionAuditLog.create({
-          data: {
-            action: SubscriptionAuditAction.OFFER_UPDATED,
-            actorUserId: actorId(res),
-            offerId,
-            details: { before: { name: prior.name, description: prior.description, active: prior.active }, after: data },
-          },
-        });
-        return offer;
-      });
-      if (!result) return res.status(404).json({ error: "Offer not found" });
-      return res.json({ offer: result });
-    } catch (error) {
-      next(error);
-    }
-  };
-
-  updateOfferCapability = async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const data = parse(capabilitySchema, req.body, res);
-      if (!data) return;
-      const offerId = req.params.offerId as string;
-      const result = await prisma.$transaction(async (tx) => {
-        const offer = await tx.subscriptionOffer.findUnique({ where: { id: offerId } });
-        if (!offer) return null;
-        const key = { offerId_action: { offerId, action: data.action } };
-        const prior = await tx.subscriptionOfferCapability.findUnique({ where: key });
-        const capability = data.enabled
-          ? await tx.subscriptionOfferCapability.upsert({
-              where: key,
-              create: {
-                offerId,
-                action: data.action,
-                dailyLimit: data.dailyLimit,
-                weeklyLimit: data.weeklyLimit,
-                monthlyLimit: data.monthlyLimit,
-              },
-              update: {
-                dailyLimit: data.dailyLimit,
-                weeklyLimit: data.weeklyLimit,
-                monthlyLimit: data.monthlyLimit,
-              },
-            })
-          : null;
-        if (!data.enabled && prior)
-          await tx.subscriptionOfferCapability.delete({ where: key });
-        await tx.subscriptionAuditLog.create({
-          data: {
-            action: SubscriptionAuditAction.OFFER_UPDATED,
-            actorUserId: actorId(res),
-            offerId,
-            details: {
-              capability: {
-                action: data.action,
-                before: prior ? {
-                  enabled: true,
-                  dailyLimit: prior.dailyLimit,
-                  weeklyLimit: prior.weeklyLimit,
-                  monthlyLimit: prior.monthlyLimit,
-                } : { enabled: false },
-                after: capability ? {
-                  enabled: true,
-                  dailyLimit: capability.dailyLimit,
-                  weeklyLimit: capability.weeklyLimit,
-                  monthlyLimit: capability.monthlyLimit,
-                } : { enabled: false },
-              },
-            },
-          },
-        });
-        return { capability };
-      });
-      if (!result) return res.status(404).json({ error: "Offer not found" });
-      return res.json(result);
-    } catch (error) {
-      next(error);
-    }
-  };
-
   listPrices = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const offerId = req.params.offerId as string;
@@ -196,60 +109,6 @@ export class AdministrationService {
       });
       return res.json({ prices });
     } catch (error) {
-      next(error);
-    }
-  };
-
-  createPriceVersion = async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const data = parse(priceSchema, req.body, res);
-      if (!data) return;
-      const offerId = req.params.offerId as string;
-      const price = await prisma.$transaction(async (tx) => {
-        const offer = await tx.subscriptionOffer.findUnique({ where: { id: offerId } });
-        if (!offer) return { error: "Offer not found", status: 404 as const };
-        if (!offer.active) return { error: "Cannot price an inactive offer", status: 409 as const };
-
-        const previous = await tx.subscriptionPrice.findMany({
-          where: { offerId, durationDays: data.durationDays, currency: data.currency, active: true },
-        });
-        await tx.subscriptionPrice.updateMany({
-          where: { id: { in: previous.map((entry) => entry.id) } },
-          data: { active: false },
-        });
-        const created = await tx.subscriptionPrice.create({
-          data: { ...data, offerId, createdByUserId: actorId(res) },
-        });
-        for (const oldPrice of previous) {
-          await tx.subscriptionAuditLog.create({
-            data: {
-              action: SubscriptionAuditAction.PRICE_DEACTIVATED,
-              actorUserId: actorId(res),
-              offerId,
-              priceId: oldPrice.id,
-              details: { replacedByPriceId: created.id, amount: oldPrice.amount.toString(), currency: oldPrice.currency, durationDays: oldPrice.durationDays },
-            },
-          });
-        }
-        await tx.subscriptionAuditLog.create({
-          data: {
-            action: SubscriptionAuditAction.PRICE_CREATED,
-            actorUserId: actorId(res),
-            offerId,
-            priceId: created.id,
-            details: { amount: created.amount.toString(), currency: created.currency, durationDays: created.durationDays, replacedPriceIds: previous.map((entry) => entry.id) },
-          },
-        });
-        return { price: created };
-      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-      if ("error" in price) return res.status(price.status ?? 404).json({ error: price.error });
-      return res.status(201).json(price);
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        (error.code === "P2002" || error.code === "P2034")
-      )
-        return res.status(409).json({ error: "Price changed concurrently. Refresh and retry." });
       next(error);
     }
   };
