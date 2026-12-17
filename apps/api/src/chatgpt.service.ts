@@ -59,7 +59,7 @@ export class ChatGptService {
     }
 
     const imageDataUrl = `data:${mimeType};base64,${image.toString("base64")}`;
-    const model = attempt === 2 ? "gpt-5.5" : "gpt-6.1-terr";
+    const model = attempt === 2 ? "gpt-5.5" : "gpt-6.1-terra";
 
     const response = await this.getClient().responses.parse({
       model,
